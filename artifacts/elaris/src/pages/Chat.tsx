@@ -9,6 +9,8 @@ import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { Avatar } from "@/components/Avatar";
 import { LayoutSidebar } from "@/components/Layout";
+import { useUserPresence } from "@/hooks/useUserPresence";
+import { OnlineBadge } from "@/components/OnlineDot";
 
 interface Message {
   id: string;
@@ -40,6 +42,7 @@ export default function Chat() {
   const [showSearch, setShowSearch] = useState(false);
   const [pinnedMsg, setPinnedMsg] = useState<Message | null>(null);
   const [, navigate] = useLocation();
+  const { isOnline, lastSeen } = useUserPresence(other?.uid);
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -172,7 +175,7 @@ export default function Chat() {
           {other && <Avatar src={other.avatar} name={other.displayName} size={38} />}
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontWeight: 600, fontSize: 15, color: "var(--text-primary)" }}>{other?.displayName}</div>
-            <div style={{ fontSize: 12, color: "var(--gold)" }}>@{other?.username}</div>
+            <OnlineBadge isOnline={isOnline} lastSeen={lastSeen} />
           </div>
           <button
             onClick={() => setShowSearch(s => !s)}

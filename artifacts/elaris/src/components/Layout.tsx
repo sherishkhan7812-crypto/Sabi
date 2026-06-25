@@ -2,6 +2,7 @@ import { ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
 import { Avatar } from "@/components/Avatar";
+import { usePresence } from "@/hooks/usePresence";
 
 interface LayoutSidebarProps {
   children: ReactNode;
@@ -10,6 +11,7 @@ interface LayoutSidebarProps {
 export function LayoutSidebar({ children }: LayoutSidebarProps) {
   const [location] = useLocation();
   const { userProfile } = useAuth();
+  usePresence();
 
   const navItems = [
     {

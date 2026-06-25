@@ -6,8 +6,8 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
-import { Avatar } from "@/components/Avatar";
 import { LayoutSidebar } from "@/components/Layout";
+import { ChatListItem } from "@/components/ChatListItem";
 
 interface ChatPreview {
   id: string;
@@ -135,28 +135,16 @@ export default function Home() {
             </div>
           ) : (
             chats.map(chat => (
-              <button
+              <ChatListItem
                 key={chat.id}
-                className="chat-item"
-                style={{ width: "100%" }}
+                otherUid={chat.otherUid}
+                otherName={chat.otherName}
+                otherAvatar={chat.otherAvatar}
+                lastMessage={chat.lastMessage}
+                lastAt={chat.lastAt}
+                unread={chat.unread}
                 onClick={() => navigate(`/chat/${chat.id}`)}
-              >
-                <Avatar src={chat.otherAvatar} name={chat.otherName} size={46} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div className="flex items-center justify-between">
-                    <span style={{ fontWeight: 600, fontSize: 14, color: "var(--text-primary)" }}>{chat.otherName}</span>
-                    <span style={{ fontSize: 11, color: "var(--text-secondary)", flexShrink: 0, marginLeft: 8 }}>{formatTime(chat.lastAt)}</span>
-                  </div>
-                  <div className="flex items-center justify-between mt-0.5">
-                    <span style={{ fontSize: 13, color: "var(--text-secondary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 180 }}>
-                      {chat.lastMessage || "Start a conversation"}
-                    </span>
-                    {chat.unread > 0 && (
-                      <span className="badge" style={{ marginLeft: 8, flexShrink: 0 }}>{chat.unread}</span>
-                    )}
-                  </div>
-                </div>
-              </button>
+              />
             ))
           )}
         </div>

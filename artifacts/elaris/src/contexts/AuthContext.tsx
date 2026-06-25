@@ -7,14 +7,8 @@ import {
   onAuthStateChanged,
   updateProfile,
 } from "firebase/auth";
-import {
-  doc,
-  setDoc,
-  getDoc,
-  serverTimestamp,
-} from "firebase/firestore";
-import { auth, db } from "@/lib/firebase";
-import { withFirestoreRetry } from "@/lib/firestoreUtils";
+import { auth } from "@/lib/firebase";
+import { restGetDoc, restSetDoc } from "@/lib/firestoreRest";
 
 interface UserProfile {
   uid: string;
@@ -48,10 +42,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const fetchProfile = async (uid: string) => {
     try {
-      const snap = await withFirestoreRetry(() => getDoc(doc(db, "users", uid)));
-      if (snap.exists()) {
-        setUserProfile(snap.data() as UserProfile);
-      }
+      const data = await restGetDoc("users", uid);
+      if (data) setUserProfile(data as unknown as UserProfile);
     } catch (err) {
       console.error("[Elaris] fetchProfile error:", err);
     }
@@ -83,6 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const cred = await createUserWithEmailAndPassword(auth, email, password);
     await updateProfile(cred.user, { displayName });
 
+    const now = new Date().toISOString();
     const profile: UserProfile = {
       uid: cred.user.uid,
       username: username.toLowerCase(),
@@ -91,17 +84,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       bio: "",
       avatar: "",
       isPrivate: false,
-      createdAt: serverTimestamp(),
+      createdAt: now,
       friends: [],
       savedMessages: [],
     };
 
-    await withFirestoreRetry(() =>
-      setDoc(doc(db, "users", cred.user.uid), profile)
-    );
-    await withFirestoreRetry(() =>
-      setDoc(doc(db, "usernames", username.toLowerCase()), { uid: cred.user.uid })
-    );
+    await restSetDoc("users", cred.user.uid, profile as unknown as Record<string, unknown>);
+    await restSetDoc("usernames", username.toLowerCase(), { uid: cred.user.uid });
     setUserProfile(profile);
   };
 

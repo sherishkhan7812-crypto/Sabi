@@ -1,8 +1,6 @@
 import { useState } from "react";
 import { Link } from "wouter";
-import { doc, getDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
-import { withFirestoreRetry, describeFirebaseError } from "@/lib/firestoreUtils";
+import { restDocExists } from "@/lib/firestoreRest";
 import { useAuth } from "@/contexts/AuthContext";
 
 export default function Register() {
@@ -29,11 +27,8 @@ export default function Register() {
 
     setLoading(true);
     try {
-      // Check username availability with automatic retry on transient failures
-      const uSnap = await withFirestoreRetry(() =>
-        getDoc(doc(db, "usernames", username.toLowerCase()))
-      );
-      if (uSnap.exists()) {
+      const taken = await restDocExists("usernames", username.toLowerCase());
+      if (taken) {
         setError("Username already taken. Please choose another.");
         setLoading(false);
         return;
@@ -46,7 +41,7 @@ export default function Register() {
       } else if (err.code?.startsWith("auth/")) {
         setError(err.message || "Registration failed.");
       } else {
-        setError(describeFirebaseError(err));
+        setError(err.message || "Unexpected error. Check console for details.");
       }
     } finally {
       setLoading(false);

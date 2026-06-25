@@ -1,6 +1,6 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
-import { getFirestore, enableNetwork } from "firebase/firestore";
+import { initializeFirestore, getFirestore } from "firebase/firestore";
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -11,19 +11,22 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
 
-// Guard against Vite HMR re-running this module
-const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
+// Guard against Vite HMR re-running this module.
+// initializeFirestore must only be called once — calling it again throws.
+// We track first-init by checking getApps() BEFORE initializeApp runs.
+const isFirstInit = getApps().length === 0;
+const app = isFirstInit ? initializeApp(firebaseConfig) : getApp();
 
 export { app };
 export const auth = getAuth(app);
 
-// Firebase v12 uses HTTP fetch streams by default — no need for
-// experimentalForceLongPolling (that option is deprecated in v12 and can
-// actually prevent connection). getFirestore() uses the right transport.
-export const db = getFirestore(app);
-
-// Explicitly bring the client online after cold start
-enableNetwork(db).catch(() => {});
-
-// Export a ready promise for consumers that need to await before first read/write
-export const firestoreReady: Promise<void> = enableNetwork(db).catch(() => {});
+// In Replit's proxied environment, WebSocket connections are unreliable.
+// experimentalAutoDetectLongPolling: true makes Firestore try WebSockets
+// first and automatically fall back to HTTP long-polling if they fail.
+// This is the correct approach for Firebase SDK v10+ (replaces the
+// deprecated experimentalForceLongPolling).
+export const db = isFirstInit
+  ? initializeFirestore(app, {
+      experimentalAutoDetectLongPolling: true,
+    })
+  : getFirestore(app);

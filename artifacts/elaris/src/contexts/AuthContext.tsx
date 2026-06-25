@@ -13,7 +13,7 @@ import {
   getDoc,
   serverTimestamp,
 } from "firebase/firestore";
-import { auth, db } from "@/lib/firebase";
+import { auth, db, firestoreReady } from "@/lib/firebase";
 
 interface UserProfile {
   uid: string;
@@ -73,6 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const register = async (email: string, password: string, username: string, displayName: string) => {
     const cred = await createUserWithEmailAndPassword(auth, email, password);
     await updateProfile(cred.user, { displayName });
+    await firestoreReady;
     const profile: UserProfile = {
       uid: cred.user.uid,
       username: username.toLowerCase(),

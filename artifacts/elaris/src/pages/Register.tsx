@@ -1,8 +1,20 @@
 import { useState } from "react";
 import { Link } from "wouter";
 import { doc, getDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { db, firestoreReady } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
+
+function firestoreErrMsg(err: any): string {
+  const msg: string = err?.message ?? "";
+  const code: string = err?.code ?? "";
+  if (code === "permission-denied" || code === "PERMISSION_DENIED")
+    return "Firestore security rules are blocking access. Set your rules to allow read/write in the Firebase Console → Firestore → Rules.";
+  if (code === "not-found")
+    return "Firestore database not found. Create a database in Firebase Console → Firestore Database → Create database.";
+  if (msg.includes("offline") || code === "unavailable")
+    return "Cannot reach Firestore. Make sure your Firebase project has a Firestore database created and that your API key / project ID are correct.";
+  return err?.message ?? "An unexpected error occurred.";
+}
 
 export default function Register() {
   const { register } = useAuth();
@@ -28,6 +40,7 @@ export default function Register() {
 
     setLoading(true);
     try {
+      await firestoreReady;
       const uSnap = await getDoc(doc(db, "usernames", username.toLowerCase()));
       if (uSnap.exists()) {
         setError("Username already taken. Please choose another.");
@@ -36,9 +49,13 @@ export default function Register() {
       }
       await register(email, password, username, displayName);
     } catch (err: any) {
-      setError(err.code === "auth/email-already-in-use"
-        ? "Email already in use."
-        : err.message || "Registration failed.");
+      if (err.code === "auth/email-already-in-use") {
+        setError("Email already in use.");
+      } else if (err.code?.startsWith("auth/")) {
+        setError(err.message || "Registration failed.");
+      } else {
+        setError(firestoreErrMsg(err));
+      }
     } finally {
       setLoading(false);
     }

@@ -11,6 +11,7 @@ import { Avatar } from "@/components/Avatar";
 import { LayoutSidebar } from "@/components/Layout";
 import { useUserPresence } from "@/hooks/useUserPresence";
 import { OnlineBadge } from "@/components/OnlineDot";
+import { useTypingIndicator } from "@/hooks/useTypingIndicator";
 
 interface Message {
   id: string;
@@ -43,6 +44,7 @@ export default function Chat() {
   const [pinnedMsg, setPinnedMsg] = useState<Message | null>(null);
   const [, navigate] = useLocation();
   const { isOnline, lastSeen } = useUserPresence(other?.uid);
+  const { otherIsTyping, setTyping, clearTyping } = useTypingIndicator(chatId, user?.uid, other?.uid);
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -92,6 +94,7 @@ export default function Chat() {
     }
     setText("");
     setReplyTo(null);
+    clearTyping();
     const batch = writeBatch(db);
     const msgRef = doc(collection(db, "chats", chatId, "messages"));
     batch.set(msgRef, msgData);
@@ -107,6 +110,12 @@ export default function Chat() {
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  };
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setText(e.target.value);
+    if (e.target.value) setTyping();
+    else clearTyping();
   };
 
   const deleteMessage = async (msgId: string) => {
@@ -175,7 +184,13 @@ export default function Chat() {
           {other && <Avatar src={other.avatar} name={other.displayName} size={38} />}
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontWeight: 600, fontSize: 15, color: "var(--text-primary)" }}>{other?.displayName}</div>
-            <OnlineBadge isOnline={isOnline} lastSeen={lastSeen} />
+            {otherIsTyping ? (
+              <span style={{ fontSize: 11, color: "var(--gold)", display: "flex", alignItems: "center", gap: 5 }}>
+                <TypingDots /> typing…
+              </span>
+            ) : (
+              <OnlineBadge isOnline={isOnline} lastSeen={lastSeen} />
+            )}
           </div>
           <button
             onClick={() => setShowSearch(s => !s)}
@@ -305,6 +320,17 @@ export default function Chat() {
                   </div>
                 );
               })}
+              {/* Typing bubble */}
+              {otherIsTyping && (
+                <div style={{ display: "flex", alignItems: "flex-end", gap: 8 }} className="fade-in">
+                  <div
+                    className="bubble-recv"
+                    style={{ display: "flex", alignItems: "center", gap: 4, padding: "10px 16px", borderRadius: "18px 18px 18px 4px" }}
+                  >
+                    <TypingDots />
+                  </div>
+                </div>
+              )}
               <div ref={bottomRef} />
             </div>
           )}
@@ -352,7 +378,7 @@ export default function Chat() {
             style={{ flex: 1 }}
             placeholder="Message…"
             value={text}
-            onChange={e => setText(e.target.value)}
+            onChange={handleInputChange}
             onKeyDown={handleKeyDown}
           />
           <button
@@ -371,6 +397,33 @@ export default function Chat() {
         div:hover > .msg-menu { opacity: 1 !important; pointer-events: all !important; }
       `}</style>
     </LayoutSidebar>
+  );
+}
+
+function TypingDots() {
+  return (
+    <>
+      <style>{`
+        @keyframes typingBounce {
+          0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+          30% { transform: translateY(-5px); opacity: 1; }
+        }
+      `}</style>
+      {[0, 1, 2].map((i) => (
+        <span
+          key={i}
+          style={{
+            display: "inline-block",
+            width: 6,
+            height: 6,
+            borderRadius: "50%",
+            background: "var(--text-secondary)",
+            animation: "typingBounce 1.2s ease-in-out infinite",
+            animationDelay: `${i * 0.2}s`,
+          }}
+        />
+      ))}
+    </>
   );
 }
 

@@ -1,10 +1,6 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
-import {
-  initializeFirestore,
-  getFirestore,
-  enableNetwork,
-} from "firebase/firestore";
+import { getFirestore, enableNetwork } from "firebase/firestore";
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -15,32 +11,19 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
 
-// Guard against Vite HMR re-running this module — Firebase throws if you
-// call initializeApp() on an already-initialised app name.
+// Guard against Vite HMR re-running this module
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 
 export { app };
 export const auth = getAuth(app);
 
-// initializeFirestore must only be called ONCE per app instance.
-// On subsequent HMR reloads the app already exists, so fall back to
-// getFirestore() which returns the already-configured instance.
-function buildDb() {
-  try {
-    return initializeFirestore(app, {
-      // Force HTTP long-polling instead of WebSockets — required in Replit's
-      // proxied network where gRPC-web / WebSocket connections are blocked.
-      experimentalForceLongPolling: true,
-    });
-  } catch {
-    // Firestore was already initialised for this app (HMR reload).
-    return getFirestore(app);
-  }
-}
+// Firebase v12 uses HTTP fetch streams by default — no need for
+// experimentalForceLongPolling (that option is deprecated in v12 and can
+// actually prevent connection). getFirestore() uses the right transport.
+export const db = getFirestore(app);
 
-export const db = buildDb();
+// Explicitly bring the client online after cold start
+enableNetwork(db).catch(() => {});
 
-// Export a promise that resolves once the Firestore client is fully online.
-// Consumers can await this before issuing their first read/write to avoid
-// the "client is offline" race condition on cold start.
+// Export a ready promise for consumers that need to await before first read/write
 export const firestoreReady: Promise<void> = enableNetwork(db).catch(() => {});

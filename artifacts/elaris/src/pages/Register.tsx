@@ -1,20 +1,9 @@
 import { useState } from "react";
 import { Link } from "wouter";
 import { doc, getDoc } from "firebase/firestore";
-import { db, firestoreReady } from "@/lib/firebase";
+import { db } from "@/lib/firebase";
+import { withFirestoreRetry, describeFirebaseError } from "@/lib/firestoreUtils";
 import { useAuth } from "@/contexts/AuthContext";
-
-function firestoreErrMsg(err: any): string {
-  const msg: string = err?.message ?? "";
-  const code: string = err?.code ?? "";
-  if (code === "permission-denied" || code === "PERMISSION_DENIED")
-    return "Firestore security rules are blocking access. Set your rules to allow read/write in the Firebase Console → Firestore → Rules.";
-  if (code === "not-found")
-    return "Firestore database not found. Create a database in Firebase Console → Firestore Database → Create database.";
-  if (msg.includes("offline") || code === "unavailable")
-    return "Cannot reach Firestore. Make sure your Firebase project has a Firestore database created and that your API key / project ID are correct.";
-  return err?.message ?? "An unexpected error occurred.";
-}
 
 export default function Register() {
   const { register } = useAuth();
@@ -40,8 +29,10 @@ export default function Register() {
 
     setLoading(true);
     try {
-      await firestoreReady;
-      const uSnap = await getDoc(doc(db, "usernames", username.toLowerCase()));
+      // Check username availability with automatic retry on transient failures
+      const uSnap = await withFirestoreRetry(() =>
+        getDoc(doc(db, "usernames", username.toLowerCase()))
+      );
       if (uSnap.exists()) {
         setError("Username already taken. Please choose another.");
         setLoading(false);
@@ -49,12 +40,13 @@ export default function Register() {
       }
       await register(email, password, username, displayName);
     } catch (err: any) {
+      console.error("[Elaris] Registration error:", err?.code, err?.message, err);
       if (err.code === "auth/email-already-in-use") {
         setError("Email already in use.");
       } else if (err.code?.startsWith("auth/")) {
         setError(err.message || "Registration failed.");
       } else {
-        setError(firestoreErrMsg(err));
+        setError(describeFirebaseError(err));
       }
     } finally {
       setLoading(false);
@@ -101,7 +93,9 @@ export default function Register() {
               <input type="password" className="input-dark mt-1" placeholder="Min. 6 characters" value={password} onChange={e => setPassword(e.target.value)} required />
             </div>
             {error && (
-              <p style={{ color: "#f87171", fontSize: 12, background: "rgba(248,113,113,0.08)", border: "1px solid rgba(248,113,113,0.2)", borderRadius: 8, padding: "8px 12px" }}>{error}</p>
+              <div style={{ color: "#f87171", fontSize: 12, background: "rgba(248,113,113,0.08)", border: "1px solid rgba(248,113,113,0.2)", borderRadius: 8, padding: "10px 12px", lineHeight: 1.5 }}>
+                {error}
+              </div>
             )}
             <button type="submit" className="btn-gold mt-2" disabled={loading}>
               {loading ? "Creating account…" : "Create Account"}

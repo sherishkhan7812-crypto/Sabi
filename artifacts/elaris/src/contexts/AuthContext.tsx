@@ -13,7 +13,8 @@ import {
   getDoc,
   serverTimestamp,
 } from "firebase/firestore";
-import { auth, db, firestoreReady } from "@/lib/firebase";
+import { auth, db } from "@/lib/firebase";
+import { withFirestoreRetry } from "@/lib/firestoreUtils";
 
 interface UserProfile {
   uid: string;
@@ -46,10 +47,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   const fetchProfile = async (uid: string) => {
-    const docRef = doc(db, "users", uid);
-    const snap = await getDoc(docRef);
-    if (snap.exists()) {
-      setUserProfile(snap.data() as UserProfile);
+    try {
+      const snap = await withFirestoreRetry(() => getDoc(doc(db, "users", uid)));
+      if (snap.exists()) {
+        setUserProfile(snap.data() as UserProfile);
+      }
+    } catch (err) {
+      console.error("[Elaris] fetchProfile error:", err);
     }
   };
 
@@ -70,10 +74,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return unsub;
   }, []);
 
-  const register = async (email: string, password: string, username: string, displayName: string) => {
+  const register = async (
+    email: string,
+    password: string,
+    username: string,
+    displayName: string,
+  ) => {
     const cred = await createUserWithEmailAndPassword(auth, email, password);
     await updateProfile(cred.user, { displayName });
-    await firestoreReady;
+
     const profile: UserProfile = {
       uid: cred.user.uid,
       username: username.toLowerCase(),
@@ -86,8 +95,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       friends: [],
       savedMessages: [],
     };
-    await setDoc(doc(db, "users", cred.user.uid), profile);
-    await setDoc(doc(db, "usernames", username.toLowerCase()), { uid: cred.user.uid });
+
+    await withFirestoreRetry(() =>
+      setDoc(doc(db, "users", cred.user.uid), profile)
+    );
+    await withFirestoreRetry(() =>
+      setDoc(doc(db, "usernames", username.toLowerCase()), { uid: cred.user.uid })
+    );
     setUserProfile(profile);
   };
 

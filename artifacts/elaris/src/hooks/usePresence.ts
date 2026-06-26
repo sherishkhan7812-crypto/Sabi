@@ -1,22 +1,26 @@
 import { useEffect } from "react";
-import { doc, updateDoc, serverTimestamp } from "firebase/firestore";
-import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
+import { restUpdateDoc } from "@/lib/firestoreRest";
 
 export function usePresence() {
   const { user } = useAuth();
 
   useEffect(() => {
     if (!user) return;
-
-    const userRef = doc(db, "users", user.uid);
+    const uid = user.uid;
 
     const setOnline = () => {
-      updateDoc(userRef, { isOnline: true, lastSeen: serverTimestamp() }).catch(() => {});
+      restUpdateDoc("users", uid, {
+        isOnline: true,
+        lastSeen: new Date().toISOString(),
+      }).catch(() => {});
     };
 
     const setOffline = () => {
-      updateDoc(userRef, { isOnline: false, lastSeen: serverTimestamp() }).catch(() => {});
+      restUpdateDoc("users", uid, {
+        isOnline: false,
+        lastSeen: new Date().toISOString(),
+      }).catch(() => {});
     };
 
     const handleVisibility = () => {
@@ -28,7 +32,7 @@ export function usePresence() {
 
     const heartbeat = setInterval(() => {
       if (document.visibilityState === "visible") setOnline();
-    }, 30000);
+    }, 30_000);
 
     window.addEventListener("beforeunload", setOffline);
     document.addEventListener("visibilitychange", handleVisibility);

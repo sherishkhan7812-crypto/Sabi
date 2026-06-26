@@ -1,10 +1,9 @@
 /**
  * Firestore REST API client — plain HTTPS, works in all proxy/iframe environments.
  *
- * The Firebase JS SDK uses gRPC-Web (WebSocket-based) transport which is blocked
- * by Replit's reverse proxy. Firebase Auth uses plain HTTPS and works fine.
- * This module uses Firestore's REST API (also plain HTTPS) as a reliable replacement
- * for SDK reads/writes. Real-time listeners still use the SDK.
+ * Firebase SDK uses gRPC-Web (WebSocket transport) which is blocked by Replit's
+ * reverse proxy. This module uses Firestore's plain-HTTPS REST API instead.
+ * The SDK is kept ONLY for real-time listeners (onSnapshot).
  */
 
 import { auth } from "./firebase";
@@ -25,7 +24,12 @@ function toValue(v: unknown): Record<string, unknown> {
   if (Array.isArray(v)) return { arrayValue: { values: v.map(toValue) } };
   if (typeof v === "object") {
     const asAny = v as any;
-    if (asAny._methodName === "serverTimestamp" || asAny.type === "serverTimestamp") {
+    // Handle Firebase serverTimestamp markers (from SDK or manual)
+    if (
+      asAny._methodName === "serverTimestamp" ||
+      asAny.type === "serverTimestamp" ||
+      asAny.__type === "serverTimestamp"
+    ) {
       return { timestampValue: new Date().toISOString() };
     }
     return {
@@ -86,7 +90,7 @@ async function authHeader(): Promise<Record<string, string>> {
       headers["Authorization"] = `Bearer ${token}`;
     }
   } catch {
-    // No auth — test mode rules allow unauthenticated access
+    // No auth — open Firestore rules allow unauthenticated access
   }
   return headers;
 }
@@ -95,10 +99,10 @@ async function authHeader(): Promise<Record<string, string>> {
 
 /** Returns true if the document exists. */
 export async function restDocExists(
-  collection: string,
+  collectionPath: string,
   id: string
 ): Promise<boolean> {
-  const res = await fetch(`${BASE}/${collection}/${encodeURIComponent(id)}`);
+  const res = await fetch(`${BASE}/${collectionPath}/${encodeURIComponent(id)}`);
   if (res.status === 404) return false;
   if (res.status === 200) return true;
   if (res.status === 401 || res.status === 403) return false;
@@ -108,11 +112,11 @@ export async function restDocExists(
 
 /** Reads a document; returns null if not found. */
 export async function restGetDoc(
-  collection: string,
+  collectionPath: string,
   id: string
 ): Promise<Record<string, unknown> | null> {
   const headers = await authHeader();
-  const res = await fetch(`${BASE}/${collection}/${encodeURIComponent(id)}`, { headers });
+  const res = await fetch(`${BASE}/${collectionPath}/${encodeURIComponent(id)}`, { headers });
   if (res.status === 404) return null;
   if (!res.ok) {
     const body = await res.text();
@@ -121,20 +125,16 @@ export async function restGetDoc(
   return fromDoc(await res.json());
 }
 
-/** Creates or overwrites a document at collection/id. */
+/** Creates or overwrites a document at collectionPath/id. */
 export async function restSetDoc(
-  collection: string,
+  collectionPath: string,
   id: string,
   data: Record<string, unknown>
 ): Promise<void> {
   const headers = await authHeader();
   const res = await fetch(
-    `${BASE}/${collection}/${encodeURIComponent(id)}`,
-    {
-      method: "PATCH",
-      headers,
-      body: JSON.stringify(toDoc(data)),
-    }
+    `${BASE}/${collectionPath}/${encodeURIComponent(id)}`,
+    { method: "PATCH", headers, body: JSON.stringify(toDoc(data)) }
   );
   if (!res.ok) {
     const body = await res.text();
@@ -144,7 +144,7 @@ export async function restSetDoc(
 
 /** Updates specific fields in a document (does not overwrite other fields). */
 export async function restUpdateDoc(
-  collection: string,
+  collectionPath: string,
   id: string,
   data: Record<string, unknown>
 ): Promise<void> {
@@ -152,16 +152,56 @@ export async function restUpdateDoc(
   const fields = Object.keys(data);
   const mask = fields.map(f => `updateMask.fieldPaths=${encodeURIComponent(f)}`).join("&");
   const res = await fetch(
-    `${BASE}/${collection}/${encodeURIComponent(id)}?${mask}`,
-    {
-      method: "PATCH",
-      headers,
-      body: JSON.stringify(toDoc(data)),
-    }
+    `${BASE}/${collectionPath}/${encodeURIComponent(id)}?${mask}`,
+    { method: "PATCH", headers, body: JSON.stringify(toDoc(data)) }
   );
   if (!res.ok) {
     const body = await res.text();
     throw new Error(`Firestore REST ${res.status}: ${body}`);
+  }
+}
+
+/**
+ * Adds a document to a collection with an auto-generated ID.
+ * collectionPath can include subcollections: "chats/chatId/messages"
+ * Returns the new document ID.
+ */
+export async function restAddDoc(
+  collectionPath: string,
+  data: Record<string, unknown>
+): Promise<string> {
+  const headers = await authHeader();
+  const res = await fetch(`${BASE}/${collectionPath}`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(toDoc(data)),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Firestore REST addDoc ${res.status}: ${body}`);
+  }
+  const result = await res.json();
+  const nameParts: string[] = result.name.split("/");
+  return nameParts[nameParts.length - 1];
+}
+
+/**
+ * Deletes a document.
+ * collectionPath can include subcollections: "chats/chatId/messages"
+ */
+export async function restDeleteDoc(
+  collectionPath: string,
+  id: string
+): Promise<void> {
+  const headers = await authHeader();
+  const res = await fetch(`${BASE}/${collectionPath}/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    headers,
+  });
+  // 404 is fine — doc is already gone
+  if (!res.ok && res.status !== 404) {
+    const body = await res.text();
+    throw new Error(`Firestore REST deleteDoc ${res.status}: ${body}`);
   }
 }
 

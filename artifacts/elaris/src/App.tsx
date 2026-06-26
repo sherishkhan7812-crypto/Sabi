@@ -11,6 +11,7 @@ import Chat from "@/pages/Chat";
 import Profile from "@/pages/Profile";
 import Settings from "@/pages/Settings";
 import Saved from "@/pages/Saved";
+import FriendRequests from "@/pages/FriendRequests";
 
 const queryClient = new QueryClient();
 
@@ -69,6 +70,9 @@ function AppRoutes() {
       </Route>
       <Route path="/saved">
         <ProtectedRoute><Saved /></ProtectedRoute>
+      </Route>
+      <Route path="/friends">
+        <ProtectedRoute><FriendRequests /></ProtectedRoute>
       </Route>
       <Route path="/settings">
         <ProtectedRoute><Settings /></ProtectedRoute>

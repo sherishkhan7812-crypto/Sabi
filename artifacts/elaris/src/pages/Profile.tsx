@@ -59,6 +59,11 @@ export default function Profile() {
   const [startingChat, setStartingChat] = useState(false);
   const [, navigate] = useLocation();
 
+  // Friend request relationship (only for other users' profiles)
+  const [friendStatus, setFriendStatus] = useState<"none" | "pending_sent" | "pending_received" | "accepted">("none");
+  const [friendBusy, setFriendBusy] = useState(false);
+  const [friendRequestId, setFriendRequestId] = useState<string | null>(null);
+
   const targetUid = uid || user?.uid;
   const isOwn = !uid || uid === user?.uid;
 
@@ -120,6 +125,100 @@ export default function Profile() {
       .finally(() => setLoading(false));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targetUid]);
+
+  // Check friend request relationship when viewing another user's profile
+  useEffect(() => {
+    if (isOwn || !targetUid || !user?.uid) return;
+    const myRequestId = `${user.uid}_${targetUid}`;
+    const theirRequestId = `${targetUid}_${user.uid}`;
+    Promise.all([
+      restGetDoc("friendRequests", myRequestId),
+      restGetDoc("friendRequests", theirRequestId),
+    ]).then(([mine, theirs]) => {
+      const mineStatus = (mine as any)?.status;
+      const theirsStatus = (theirs as any)?.status;
+      if (mineStatus === "accepted" || theirsStatus === "accepted") {
+        setFriendStatus("accepted");
+        setFriendRequestId(mine ? myRequestId : theirRequestId);
+      } else if (mineStatus === "pending") {
+        setFriendStatus("pending_sent");
+        setFriendRequestId(myRequestId);
+      } else if (theirsStatus === "pending") {
+        setFriendStatus("pending_received");
+        setFriendRequestId(theirRequestId);
+      } else {
+        setFriendStatus("none");
+        setFriendRequestId(null);
+      }
+    }).catch(() => {});
+  }, [isOwn, targetUid, user?.uid]);
+
+  const sendFriendRequest = async () => {
+    if (!user || !userProfile || !targetUid || !profile) return;
+    setFriendBusy(true);
+    try {
+      const requestId = `${user.uid}_${targetUid}`;
+      await restSetDoc("friendRequests", requestId, {
+        fromUid: user.uid,
+        fromName: userProfile.displayName || user.displayName || "",
+        fromUsername: userProfile.username || "",
+        fromAvatar: userProfile.avatar || user.photoURL || "",
+        toUid: targetUid,
+        toName: profile.displayName || "",
+        toUsername: profile.username || "",
+        toAvatar: profile.avatar || "",
+        status: "pending",
+        createdAt: new Date().toISOString(),
+      });
+      setFriendStatus("pending_sent");
+      setFriendRequestId(requestId);
+    } catch (err: any) {
+      console.error("[Elaris] sendFriendRequest error:", err);
+    } finally {
+      setFriendBusy(false);
+    }
+  };
+
+  const cancelFriendRequest = async () => {
+    if (!friendRequestId) return;
+    setFriendBusy(true);
+    try {
+      await restUpdateDoc("friendRequests", friendRequestId, { status: "cancelled" });
+      setFriendStatus("none");
+      setFriendRequestId(null);
+    } catch (err: any) {
+      console.error("[Elaris] cancelFriendRequest error:", err);
+    } finally {
+      setFriendBusy(false);
+    }
+  };
+
+  const acceptFriendRequest = async () => {
+    if (!friendRequestId) return;
+    setFriendBusy(true);
+    try {
+      await restUpdateDoc("friendRequests", friendRequestId, { status: "accepted" });
+      setFriendStatus("accepted");
+    } catch (err: any) {
+      console.error("[Elaris] acceptFriendRequest error:", err);
+    } finally {
+      setFriendBusy(false);
+    }
+  };
+
+  const declineFriendRequest = async () => {
+    if (!friendRequestId) return;
+    setFriendBusy(true);
+    try {
+      await restUpdateDoc("friendRequests", friendRequestId, { status: "declined" });
+      setFriendStatus("none");
+      setFriendRequestId(null);
+    } catch (err: any) {
+      console.error("[Elaris] declineFriendRequest error:", err);
+    } finally {
+      setFriendBusy(false);
+    }
+  };
 
   const cancelEdit = () => {
     if (profile) {
@@ -275,17 +374,69 @@ export default function Profile() {
                   </button>
                 )
               ) : (
-                <button
-                  className="btn-gold"
-                  style={{ width: "auto", padding: "9px 22px", borderRadius: 10, fontSize: 13, display: "flex", alignItems: "center", gap: 8 }}
-                  onClick={startChat}
-                  disabled={startingChat}
-                >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                    <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
-                  </svg>
-                  {startingChat ? "Opening…" : "Message"}
-                </button>
+                <>
+                  {/* Friend request button */}
+                  {friendStatus === "none" && (
+                    <button
+                      className="btn-ghost"
+                      style={{ padding: "9px 16px", borderRadius: 10, fontSize: 13, display: "flex", alignItems: "center", gap: 6 }}
+                      onClick={sendFriendRequest}
+                      disabled={friendBusy}
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+                      {friendBusy ? "…" : "Add Friend"}
+                    </button>
+                  )}
+                  {friendStatus === "pending_sent" && (
+                    <button
+                      className="btn-ghost"
+                      style={{ padding: "9px 16px", borderRadius: 10, fontSize: 13, color: "var(--text-secondary)", display: "flex", alignItems: "center", gap: 6 }}
+                      onClick={cancelFriendRequest}
+                      disabled={friendBusy}
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                      {friendBusy ? "…" : "Request Sent"}
+                    </button>
+                  )}
+                  {friendStatus === "pending_received" && (
+                    <>
+                      <button
+                        className="btn-ghost"
+                        style={{ padding: "9px 14px", borderRadius: 10, fontSize: 13, color: "#f87171", borderColor: "rgba(248,113,113,0.3)" }}
+                        onClick={declineFriendRequest}
+                        disabled={friendBusy}
+                      >
+                        {friendBusy ? "…" : "Decline"}
+                      </button>
+                      <button
+                        className="btn-gold"
+                        style={{ width: "auto", padding: "9px 16px", borderRadius: 10, fontSize: 13 }}
+                        onClick={acceptFriendRequest}
+                        disabled={friendBusy}
+                      >
+                        {friendBusy ? "…" : "Accept"}
+                      </button>
+                    </>
+                  )}
+                  {friendStatus === "accepted" && (
+                    <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: "var(--gold)", border: "1px solid var(--border-gold)", borderRadius: 10, padding: "9px 14px" }}>
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                      Friends
+                    </span>
+                  )}
+                  {/* Message button */}
+                  <button
+                    className="btn-gold"
+                    style={{ width: "auto", padding: "9px 22px", borderRadius: 10, fontSize: 13, display: "flex", alignItems: "center", gap: 8 }}
+                    onClick={startChat}
+                    disabled={startingChat}
+                  >
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                      <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
+                    </svg>
+                    {startingChat ? "Opening…" : "Message"}
+                  </button>
+                </>
               )}
             </div>
           </div>

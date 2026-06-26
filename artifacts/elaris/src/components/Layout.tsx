@@ -2,6 +2,7 @@ import { ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePresence } from "@/hooks/usePresence";
+import { useFriendRequests } from "@/hooks/useFriendRequests";
 
 interface LayoutSidebarProps {
   children: ReactNode;
@@ -9,13 +10,16 @@ interface LayoutSidebarProps {
 
 export function LayoutSidebar({ children }: LayoutSidebarProps) {
   const [location] = useLocation();
-  const { userProfile } = useAuth();
+  const { user, userProfile } = useAuth();
   usePresence();
+  const { incoming } = useFriendRequests(user?.uid);
+  const pendingCount = incoming.length;
 
   const navItems = [
     {
       to: "/",
       label: "Chats",
+      badge: 0,
       icon: (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
           <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
@@ -25,6 +29,7 @@ export function LayoutSidebar({ children }: LayoutSidebarProps) {
     {
       to: "/search",
       label: "Search",
+      badge: 0,
       icon: (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
           <circle cx="11" cy="11" r="8" />
@@ -33,8 +38,20 @@ export function LayoutSidebar({ children }: LayoutSidebarProps) {
       ),
     },
     {
+      to: "/friends",
+      label: "Friends",
+      badge: pendingCount,
+      icon: (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+          <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" /><circle cx="9" cy="7" r="4" />
+          <path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75" />
+        </svg>
+      ),
+    },
+    {
       to: "/saved",
       label: "Saved",
+      badge: 0,
       icon: (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
           <path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z" />
@@ -44,6 +61,7 @@ export function LayoutSidebar({ children }: LayoutSidebarProps) {
     {
       to: "/profile",
       label: "Profile",
+      badge: 0,
       icon: (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
           <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" />
@@ -54,6 +72,7 @@ export function LayoutSidebar({ children }: LayoutSidebarProps) {
     {
       to: "/settings",
       label: "Settings",
+      badge: 0,
       icon: (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
           <circle cx="12" cy="12" r="3" />
@@ -111,10 +130,17 @@ export function LayoutSidebar({ children }: LayoutSidebarProps) {
               key={item.to}
               to={item.to}
               className={`nav-item${isActive(item.to) ? " active" : ""}`}
-              style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 2 }}
+              style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 2, justifyContent: "space-between" }}
             >
-              {item.icon}
-              <span>{item.label}</span>
+              <span style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                {item.icon}
+                <span>{item.label}</span>
+              </span>
+              {item.badge > 0 && (
+                <span className="badge" style={{ fontSize: 10, padding: "2px 6px" }}>
+                  {item.badge > 99 ? "99+" : item.badge}
+                </span>
+              )}
             </Link>
           ))}
         </nav>

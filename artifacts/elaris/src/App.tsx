@@ -1,0 +1,94 @@
+import { Switch, Route, Router as WouterRouter, Redirect } from "wouter";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AuthProvider, useAuth } from "@/contexts/AuthContext";
+import { ProtectedRoute } from "@/components/ProtectedRoute";
+import Login from "@/pages/Login";
+import Register from "@/pages/Register";
+import Home from "@/pages/Home";
+import Search from "@/pages/Search";
+import Chat from "@/pages/Chat";
+import Profile from "@/pages/Profile";
+import Settings from "@/pages/Settings";
+import Saved from "@/pages/Saved";
+
+const queryClient = new QueryClient();
+
+function AppRoutes() {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div style={{
+        display: "flex", alignItems: "center", justifyContent: "center",
+        height: "100%", width: "100%", background: "#080808"
+      }}>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 16 }}>
+          <span style={{
+            fontFamily: "'Playfair Display', serif", fontSize: 28, fontWeight: 700,
+            background: "linear-gradient(135deg, #e8c96a 0%, #c9a84c 50%, #a07830 100%)",
+            WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent"
+          }}>
+            Elaris
+          </span>
+          <div style={{
+            width: 28, height: 28,
+            border: "2px solid rgba(201,168,76,0.2)",
+            borderTop: "2px solid #c9a84c",
+            borderRadius: "50%",
+            animation: "spin 0.8s linear infinite"
+          }} />
+        </div>
+        <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
+      </div>
+    );
+  }
+
+  return (
+    <Switch>
+      <Route path="/login">
+        {user ? <Redirect to="/" /> : <Login />}
+      </Route>
+      <Route path="/register">
+        {user ? <Redirect to="/" /> : <Register />}
+      </Route>
+      <Route path="/">
+        <ProtectedRoute><Home /></ProtectedRoute>
+      </Route>
+      <Route path="/search">
+        <ProtectedRoute><Search /></ProtectedRoute>
+      </Route>
+      <Route path="/chat/:chatId">
+        <ProtectedRoute><Chat /></ProtectedRoute>
+      </Route>
+      <Route path="/profile/:uid">
+        <ProtectedRoute><Profile /></ProtectedRoute>
+      </Route>
+      <Route path="/profile">
+        <ProtectedRoute><Profile /></ProtectedRoute>
+      </Route>
+      <Route path="/saved">
+        <ProtectedRoute><Saved /></ProtectedRoute>
+      </Route>
+      <Route path="/settings">
+        <ProtectedRoute><Settings /></ProtectedRoute>
+      </Route>
+      <Route>
+        <Redirect to="/" />
+      </Route>
+    </Switch>
+  );
+}
+
+function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+          <AppRoutes />
+        </WouterRouter>
+      </AuthProvider>
+    </QueryClientProvider>
+  );
+}
+
+export default App;

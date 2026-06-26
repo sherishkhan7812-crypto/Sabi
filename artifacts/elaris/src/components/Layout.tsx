@@ -73,7 +73,7 @@ export function LayoutSidebar({ children }: LayoutSidebarProps) {
   return (
     <div style={{ display: "flex", height: "100%", width: "100%", background: "#080808", overflow: "hidden" }}>
 
-      {/* ── Desktop sidebar ─────────────────────────────────────────────── */}
+      {/* ── Desktop sidebar ──────────────────────────────────────────────── */}
       <div
         id="elaris-sidebar"
         className="glass"
@@ -104,45 +104,50 @@ export function LayoutSidebar({ children }: LayoutSidebarProps) {
           </div>
         </div>
 
-        {/* Nav links */}
+        {/* Nav links — use Link directly with className (Wouter v3 forwards props to <a>) */}
         <nav style={{ flex: 1, padding: "12px 10px", overflowY: "auto" }}>
           {navItems.map(item => (
-            <Link key={item.to} to={item.to}>
-              <a className={`nav-item ${isActive(item.to) ? "active" : ""}`}>
-                {item.icon}
-                <span>{item.label}</span>
-              </a>
+            <Link
+              key={item.to}
+              to={item.to}
+              className={`nav-item${isActive(item.to) ? " active" : ""}`}
+              style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 2 }}
+            >
+              {item.icon}
+              <span>{item.label}</span>
             </Link>
           ))}
         </nav>
 
         {/* User footer */}
         <div style={{ padding: "12px 10px", borderTop: "1px solid var(--border-subtle)", flexShrink: 0 }}>
-          <Link to="/profile">
-            <a className="nav-item" style={{ padding: "10px 12px" }}>
-              <div style={{
-                width: 32, height: 32, borderRadius: "50%", flexShrink: 0,
-                background: "linear-gradient(135deg, rgba(201,168,76,0.3), rgba(201,168,76,0.1))",
-                display: "flex", alignItems: "center", justifyContent: "center",
-                fontSize: 14, fontWeight: 700, color: "var(--gold)",
-                border: "1.5px solid var(--border-gold)",
-              }}>
-                {initial}
+          <Link
+            to="/profile"
+            className="nav-item"
+            style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 12px" }}
+          >
+            <div style={{
+              width: 32, height: 32, borderRadius: "50%", flexShrink: 0,
+              background: "linear-gradient(135deg, rgba(201,168,76,0.3), rgba(201,168,76,0.1))",
+              display: "flex", alignItems: "center", justifyContent: "center",
+              fontSize: 14, fontWeight: 700, color: "var(--gold)",
+              border: "1.5px solid var(--border-gold)",
+            }}>
+              {initial}
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {userProfile?.displayName || "—"}
               </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  {userProfile?.displayName || "—"}
-                </div>
-                <div style={{ fontSize: 11, color: "var(--gold)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  {userProfile?.username ? `@${userProfile.username}` : ""}
-                </div>
+              <div style={{ fontSize: 11, color: "var(--gold)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {userProfile?.username ? `@${userProfile.username}` : ""}
               </div>
-            </a>
+            </div>
           </Link>
         </div>
       </div>
 
-      {/* ── Main content area ────────────────────────────────────────────── */}
+      {/* ── Main content area ─────────────────────────────────────────────── */}
       <div
         id="elaris-main"
         style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", position: "relative" }}
@@ -153,7 +158,7 @@ export function LayoutSidebar({ children }: LayoutSidebarProps) {
         </div>
       </div>
 
-      {/* ── Mobile bottom nav ────────────────────────────────────────────── */}
+      {/* ── Mobile bottom nav ─────────────────────────────────────────────── */}
       <nav
         id="elaris-mobile-nav"
         style={{
@@ -168,20 +173,20 @@ export function LayoutSidebar({ children }: LayoutSidebarProps) {
         }}
       >
         {navItems.map(item => (
-          <Link key={item.to} to={item.to}>
-            <a
-              style={{
-                flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 3,
-                padding: "6px 0", cursor: "pointer", textDecoration: "none",
-                color: isActive(item.to) ? "var(--gold)" : "var(--text-secondary)",
-                transition: "color 0.15s",
-              }}
-            >
-              <div style={{ transform: isActive(item.to) ? "scale(1.1)" : "scale(1)", transition: "transform 0.15s" }}>
-                {item.icon}
-              </div>
-              <span style={{ fontSize: 10, fontWeight: isActive(item.to) ? 600 : 400 }}>{item.label}</span>
-            </a>
+          <Link
+            key={item.to}
+            to={item.to}
+            style={{
+              flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 3,
+              padding: "6px 0", cursor: "pointer", textDecoration: "none",
+              color: isActive(item.to) ? "var(--gold)" : "var(--text-secondary)",
+              transition: "color 0.15s",
+            }}
+          >
+            <div style={{ transform: isActive(item.to) ? "scale(1.1)" : "scale(1)", transition: "transform 0.15s" }}>
+              {item.icon}
+            </div>
+            <span style={{ fontSize: 10, fontWeight: isActive(item.to) ? 600 : 400 }}>{item.label}</span>
           </Link>
         ))}
       </nav>

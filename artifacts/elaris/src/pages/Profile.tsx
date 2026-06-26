@@ -66,7 +66,22 @@ export default function Profile() {
     setLoading(true);
     setError("");
     setEditing(false);
-    if (!targetUid) return;
+    setSaveError("");
+
+    if (!targetUid) {
+      setError("Not logged in.");
+      setLoading(false);
+      return;
+    }
+
+    // For own profile, seed from AuthContext immediately while fetching fresh data
+    if (isOwn && userProfile) {
+      setProfile(userProfile as unknown as UserProfile);
+      setDisplayName(userProfile.displayName ?? "");
+      setBio(userProfile.bio ?? "");
+      setIsPrivate(userProfile.isPrivate ?? false);
+      setLoading(false);
+    }
 
     restGetDoc("users", targetUid)
       .then(data => {
@@ -76,21 +91,24 @@ export default function Profile() {
           setDisplayName(p.displayName ?? "");
           setBio(p.bio ?? "");
           setIsPrivate(p.isPrivate ?? false);
-        } else {
+        } else if (!isOwn) {
           setError("User not found.");
         }
       })
       .catch(err => {
         console.error("[Elaris] Profile fetch error:", err);
-        setError("Could not load profile. Please try again.");
+        if (!isOwn) setError("Could not load profile. Please try again.");
       })
       .finally(() => setLoading(false));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targetUid]);
 
   const cancelEdit = () => {
-    setDisplayName(profile?.displayName ?? "");
-    setBio(profile?.bio ?? "");
-    setIsPrivate(profile?.isPrivate ?? false);
+    if (profile) {
+      setDisplayName(profile.displayName ?? "");
+      setBio(profile.bio ?? "");
+      setIsPrivate(profile.isPrivate ?? false);
+    }
     setSaveError("");
     setEditing(false);
   };
@@ -141,7 +159,11 @@ export default function Profile() {
     }
   };
 
-  if (loading) {
+  const goBack = () => {
+    window.history.back();
+  };
+
+  if (loading && !profile) {
     return (
       <LayoutSidebar>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%" }}>
@@ -155,18 +177,23 @@ export default function Profile() {
     );
   }
 
-  if (error || !profile) {
+  if (error && !profile) {
     return (
       <LayoutSidebar>
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100%", gap: 12 }}>
           <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--text-secondary)" strokeWidth="1.5" style={{ opacity: 0.4 }}>
             <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" /><circle cx="12" cy="7" r="4" />
           </svg>
-          <p style={{ color: "var(--text-secondary)", fontSize: 14 }}>{error || "User not found"}</p>
+          <p style={{ color: "var(--text-secondary)", fontSize: 14 }}>{error}</p>
+          <button className="btn-ghost" style={{ padding: "8px 20px", borderRadius: 10, fontSize: 13 }} onClick={goBack}>
+            Go Back
+          </button>
         </div>
       </LayoutSidebar>
     );
   }
+
+  if (!profile) return null;
 
   return (
     <LayoutSidebar>
@@ -182,8 +209,8 @@ export default function Profile() {
           {/* Back button for other profiles */}
           {!isOwn && (
             <button
-              onClick={() => navigate(-1 as any)}
-              style={{ position: "absolute", top: 14, left: 14, background: "rgba(8,8,8,0.6)", border: "1px solid var(--border-subtle)", borderRadius: 10, padding: "6px 10px", cursor: "pointer", color: "var(--text-secondary)", display: "flex", alignItems: "center", gap: 6, fontSize: 13 }}
+              onClick={goBack}
+              style={{ position: "absolute", top: 14, left: 14, background: "rgba(8,8,8,0.6)", border: "1px solid var(--border-subtle)", borderRadius: 10, padding: "6px 12px", cursor: "pointer", color: "var(--text-secondary)", display: "flex", alignItems: "center", gap: 6, fontSize: 13 }}
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 12H5M12 5l-7 7 7 7" /></svg>
               Back
@@ -191,12 +218,12 @@ export default function Profile() {
           )}
         </div>
 
-        <div style={{ padding: "0 20px 32px", marginTop: -44 }}>
+        <div style={{ padding: "0 20px 40px", marginTop: -44 }}>
 
           {/* Avatar + action buttons */}
           <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", marginBottom: 16 }}>
-            <AvatarCircle src={profile.avatar} name={profile.displayName} size={84} fontSize={32} />
-            <div style={{ display: "flex", gap: 8 }}>
+            <AvatarCircle src={profile.avatar} name={profile.displayName || "?"} size={84} fontSize={32} />
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
               {isOwn ? (
                 editing ? (
                   <>
@@ -238,24 +265,27 @@ export default function Profile() {
           {!editing ? (
             <>
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                <h1 style={{ fontSize: 22, fontWeight: 700, color: "var(--text-primary)" }}>{profile.displayName}</h1>
+                <h1 style={{ fontSize: 22, fontWeight: 700, color: "var(--text-primary)", margin: 0 }}>{profile.displayName}</h1>
                 {profile.isPrivate && (
                   <span style={{ fontSize: 11, background: "rgba(201,168,76,0.1)", border: "1px solid var(--border-gold)", borderRadius: 999, padding: "2px 8px", color: "var(--gold)" }}>
                     Private
                   </span>
                 )}
               </div>
-              <p style={{ fontSize: 14, color: "var(--gold)", marginTop: 3, fontWeight: 500 }}>@{profile.username}</p>
+              <p style={{ fontSize: 14, color: "var(--gold)", marginTop: 4, fontWeight: 500 }}>@{profile.username}</p>
               {profile.bio ? (
-                <p style={{ fontSize: 14, color: "var(--text-secondary)", marginTop: 10, lineHeight: 1.65 }}>{profile.bio}</p>
+                <p style={{ fontSize: 14, color: "var(--text-secondary)", marginTop: 12, lineHeight: 1.65 }}>{profile.bio}</p>
               ) : isOwn ? (
-                <p style={{ fontSize: 13, color: "rgba(201,168,76,0.4)", marginTop: 10, cursor: "pointer" }} onClick={() => setEditing(true)}>
+                <p
+                  style={{ fontSize: 13, color: "rgba(201,168,76,0.4)", marginTop: 12, cursor: "pointer" }}
+                  onClick={() => setEditing(true)}
+                >
                   + Add a bio
                 </p>
               ) : null}
 
               {/* Stats card */}
-              <div className="glass" style={{ borderRadius: 16, padding: "18px 20px", marginTop: 20, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1 }}>
+              <div className="glass" style={{ borderRadius: 16, padding: "18px 20px", marginTop: 20, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 0 }}>
                 <div style={{ textAlign: "center", borderRight: "1px solid var(--border-subtle)", paddingRight: 16 }}>
                   <div style={{ fontSize: 11, color: "var(--text-secondary)", letterSpacing: "0.06em", fontWeight: 600, textTransform: "uppercase", marginBottom: 6 }}>Username</div>
                   <div style={{ fontSize: 15, fontWeight: 600, color: "var(--gold)" }}>@{profile.username}</div>
@@ -266,7 +296,7 @@ export default function Profile() {
                 </div>
               </div>
 
-              {/* Privacy / own settings */}
+              {/* Privacy card (own only) */}
               {isOwn && (
                 <div className="glass" style={{ borderRadius: 14, padding: "14px 18px", marginTop: 12, display: "flex", alignItems: "center", gap: 12 }}>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--gold)" strokeWidth="1.8">
@@ -291,11 +321,19 @@ export default function Profile() {
             <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               <div>
                 <label style={{ fontSize: 11, color: "var(--text-secondary)", letterSpacing: "0.06em", fontWeight: 600, textTransform: "uppercase" }}>Display Name</label>
-                <input className="input-dark" style={{ marginTop: 6 }} value={displayName} onChange={e => setDisplayName(e.target.value)} placeholder="Your name" maxLength={40} />
+                <input
+                  className="input-dark"
+                  style={{ marginTop: 6 }}
+                  value={displayName}
+                  onChange={e => setDisplayName(e.target.value)}
+                  placeholder="Your name"
+                  maxLength={40}
+                  autoFocus
+                />
               </div>
               <div>
                 <label style={{ fontSize: 11, color: "var(--text-secondary)", letterSpacing: "0.06em", fontWeight: 600, textTransform: "uppercase" }}>Username</label>
-                <div className="input-dark" style={{ marginTop: 6, color: "var(--text-secondary)", display: "flex", alignItems: "center", gap: 6, cursor: "not-allowed" }}>
+                <div className="input-dark" style={{ marginTop: 6, color: "var(--text-secondary)", display: "flex", alignItems: "center", gap: 6, cursor: "not-allowed", opacity: 0.7 }}>
                   <span style={{ color: "var(--gold)" }}>@</span>
                   <span>{profile.username}</span>
                   <span style={{ marginLeft: "auto", fontSize: 11 }}>Cannot change</span>
@@ -305,7 +343,7 @@ export default function Profile() {
                 <label style={{ fontSize: 11, color: "var(--text-secondary)", letterSpacing: "0.06em", fontWeight: 600, textTransform: "uppercase" }}>Bio</label>
                 <textarea
                   className="input-dark"
-                  style={{ marginTop: 6, resize: "vertical", minHeight: 88, fontFamily: "inherit", lineHeight: 1.5 }}
+                  style={{ marginTop: 6, resize: "vertical", minHeight: 88, fontFamily: "inherit", lineHeight: 1.55 }}
                   value={bio}
                   onChange={e => setBio(e.target.value)}
                   placeholder="Tell people a little about yourself…"

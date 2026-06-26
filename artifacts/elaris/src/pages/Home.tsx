@@ -1,8 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
-import {
-  collection, query, where, onSnapshot, orderBy, Timestamp
-} from "firebase/firestore";
+import { collection, query, where, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { restGetDoc } from "@/lib/firestoreRest";
 import { useAuth } from "@/contexts/AuthContext";
@@ -16,8 +14,17 @@ interface ChatPreview {
   otherUsername: string;
   otherAvatar: string;
   lastMessage: string;
-  lastAt: Timestamp | null;
+  lastAt: any; // ISO string, Firestore Timestamp, or null
   unread: number;
+}
+
+function sortByLastAt(a: ChatPreview, b: ChatPreview): number {
+  if (!a.lastAt && !b.lastAt) return 0;
+  if (!a.lastAt) return 1;
+  if (!b.lastAt) return -1;
+  const aTime = a.lastAt.toDate ? a.lastAt.toDate().getTime() : new Date(a.lastAt as string).getTime();
+  const bTime = b.lastAt.toDate ? b.lastAt.toDate().getTime() : new Date(b.lastAt as string).getTime();
+  return bTime - aTime;
 }
 
 export default function Home() {
@@ -28,18 +35,21 @@ export default function Home() {
 
   useEffect(() => {
     if (!user) return;
+
+    // Query without orderBy to avoid needing a composite Firestore index.
+    // We sort the results client-side instead.
     const q = query(
       collection(db, "chats"),
-      where("members", "array-contains", user.uid),
-      orderBy("lastAt", "desc")
+      where("members", "array-contains", user.uid)
     );
+
     const unsub = onSnapshot(q, async (snap) => {
       const results: ChatPreview[] = [];
-      for (const d of snap.docs) {
+      // Fetch all other-user profiles in parallel
+      const fetchTasks = snap.docs.map(async (d) => {
         const data = d.data();
-        const otherUid = data.members?.find((m: string) => m !== user.uid);
-        if (!otherUid) continue;
-        // Use REST API instead of Firestore SDK getDoc
+        const otherUid = (data.members as string[])?.find((m) => m !== user.uid);
+        if (!otherUid) return;
         const other = await restGetDoc("users", otherUid).catch(() => null);
         results.push({
           id: d.id,
@@ -47,27 +57,23 @@ export default function Home() {
           otherName: (other?.displayName as string) || "Unknown",
           otherUsername: (other?.username as string) || "",
           otherAvatar: (other?.avatar as string) || "",
-          lastMessage: data.lastMessage || "",
-          lastAt: data.lastAt || null,
-          unread: data[`unread_${user.uid}`] || 0,
+          lastMessage: (data.lastMessage as string) || "",
+          lastAt: data.lastAt ?? null,
+          unread: (data[`unread_${user.uid}`] as number) || 0,
         });
-      }
+      });
+      await Promise.all(fetchTasks);
+      // Sort newest-first client-side
+      results.sort(sortByLastAt);
       setChats(results);
       setLoading(false);
-    }, () => setLoading(false));
+    }, (err) => {
+      console.error("[Elaris] Home chats snapshot error:", err);
+      setLoading(false);
+    });
+
     return unsub;
   }, [user]);
-
-  const formatTime = (ts: Timestamp | null) => {
-    if (!ts) return "";
-    const date = ts.toDate();
-    const now = new Date();
-    const diff = now.getTime() - date.getTime();
-    if (diff < 60000) return "now";
-    if (diff < 3600000) return `${Math.floor(diff / 60000)}m`;
-    if (diff < 86400000) return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    return date.toLocaleDateString([], { month: "short", day: "numeric" });
-  };
 
   return (
     <LayoutSidebar>
@@ -76,10 +82,15 @@ export default function Home() {
         <div style={{ padding: "20px 20px 12px", borderBottom: "1px solid var(--border-subtle)", flexShrink: 0 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <h2 style={{ fontSize: 18, fontWeight: 600, color: "var(--text-primary)" }}>Messages</h2>
-            <Link to="/search">
-              <button className="btn-ghost" style={{ padding: "6px 14px", fontSize: 13, borderRadius: 10 }}>
-                + New Chat
-              </button>
+            <Link
+              to="/search"
+              className="btn-ghost"
+              style={{ padding: "6px 14px", fontSize: 13, borderRadius: 10, display: "inline-flex", alignItems: "center", gap: 6, textDecoration: "none" }}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+              New Chat
             </Link>
           </div>
         </div>
@@ -100,9 +111,9 @@ export default function Home() {
                 <path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z" />
               </svg>
             </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
               <div style={{ fontWeight: 600, fontSize: 14, color: "var(--text-primary)" }}>Saved Messages</div>
-              <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 2 }}>Your personal notes</div>
+              <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 2 }}>Notes & bookmarked messages</div>
             </div>
           </button>
         </div>
@@ -114,14 +125,15 @@ export default function Home() {
           {loading ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
               {[1, 2, 3].map(i => (
-                <div key={i} className="chat-item" style={{ background: "rgba(255,255,255,0.02)" }}>
-                  <div style={{ width: 46, height: 46, borderRadius: "50%", background: "rgba(255,255,255,0.05)" }} />
+                <div key={i} className="chat-item" style={{ background: "rgba(255,255,255,0.02)", pointerEvents: "none" }}>
+                  <div style={{ width: 46, height: 46, borderRadius: "50%", background: "rgba(255,255,255,0.05)", flexShrink: 0 }} />
                   <div style={{ flex: 1 }}>
-                    <div style={{ height: 12, width: "40%", background: "rgba(255,255,255,0.05)", borderRadius: 4, marginBottom: 6 }} />
+                    <div style={{ height: 12, width: "40%", background: "rgba(255,255,255,0.05)", borderRadius: 4, marginBottom: 7 }} />
                     <div style={{ height: 10, width: "65%", background: "rgba(255,255,255,0.03)", borderRadius: 4 }} />
                   </div>
                 </div>
               ))}
+              <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
             </div>
           ) : chats.length === 0 ? (
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", paddingTop: 60, color: "var(--text-secondary)" }}>
@@ -129,7 +141,14 @@ export default function Home() {
                 <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
               </svg>
               <p style={{ fontSize: 14, fontWeight: 500 }}>No conversations yet</p>
-              <p style={{ fontSize: 12, marginTop: 4, opacity: 0.6 }}>Search for users to start chatting</p>
+              <p style={{ fontSize: 12, marginTop: 4, opacity: 0.6 }}>Search for someone to start chatting</p>
+              <button
+                className="btn-ghost"
+                style={{ marginTop: 16, padding: "8px 20px", fontSize: 13, borderRadius: 10 }}
+                onClick={() => navigate("/search")}
+              >
+                Find people
+              </button>
             </div>
           ) : (
             chats.map(chat => (

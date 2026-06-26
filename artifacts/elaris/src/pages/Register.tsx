@@ -70,7 +70,7 @@ export default function Register() {
           <form onSubmit={handleSubmit} className="flex flex-col gap-3">
             <div>
               <label style={{ fontSize: 11, color: "var(--text-secondary)", letterSpacing: "0.05em", fontWeight: 500 }}>DISPLAY NAME</label>
-              <input className="input-dark mt-1" placeholder="Your name" value={displayName} onChange={e => setDisplayName(e.target.value)} required />
+              <input className="input-dark mt-1" placeholder="Your name" value={displayName} onChange={e => setDisplayName(e.target.value)} required autoComplete="name" />
             </div>
             <div>
               <label style={{ fontSize: 11, color: "var(--text-secondary)", letterSpacing: "0.05em", fontWeight: 500 }}>USERNAME</label>

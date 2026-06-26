@@ -24,7 +24,6 @@ function toValue(v: unknown): Record<string, unknown> {
   if (v instanceof Date) return { timestampValue: v.toISOString() };
   if (Array.isArray(v)) return { arrayValue: { values: v.map(toValue) } };
   if (typeof v === "object") {
-    // Handle Firestore serverTimestamp() sentinel objects
     const asAny = v as any;
     if (asAny._methodName === "serverTimestamp" || asAny.type === "serverTimestamp") {
       return { timestampValue: new Date().toISOString() };
@@ -102,7 +101,6 @@ export async function restDocExists(
   const res = await fetch(`${BASE}/${collection}/${encodeURIComponent(id)}`);
   if (res.status === 404) return false;
   if (res.status === 200) return true;
-  // 401/403 means it exists but we can't read it; treat as existing for username checks
   if (res.status === 401 || res.status === 403) return false;
   const body = await res.text();
   throw new Error(`Firestore REST ${res.status}: ${body}`);
@@ -142,4 +140,101 @@ export async function restSetDoc(
     const body = await res.text();
     throw new Error(`Firestore REST ${res.status}: ${body}`);
   }
+}
+
+/** Updates specific fields in a document (does not overwrite other fields). */
+export async function restUpdateDoc(
+  collection: string,
+  id: string,
+  data: Record<string, unknown>
+): Promise<void> {
+  const headers = await authHeader();
+  const fields = Object.keys(data);
+  const mask = fields.map(f => `updateMask.fieldPaths=${encodeURIComponent(f)}`).join("&");
+  const res = await fetch(
+    `${BASE}/${collection}/${encodeURIComponent(id)}?${mask}`,
+    {
+      method: "PATCH",
+      headers,
+      body: JSON.stringify(toDoc(data)),
+    }
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Firestore REST ${res.status}: ${body}`);
+  }
+}
+
+/** Runs a structured Firestore query and returns matching documents with their IDs. */
+export async function restQuery(
+  collectionId: string,
+  filters: Array<{ field: string; op: string; value: unknown }>,
+  options?: {
+    orderBy?: { field: string; direction?: "ASCENDING" | "DESCENDING" };
+    limit?: number;
+  }
+): Promise<Array<{ id: string } & Record<string, unknown>>> {
+  const headers = await authHeader();
+
+  const structuredQuery: any = {
+    from: [{ collectionId }],
+    limit: options?.limit ?? 30,
+  };
+
+  if (filters.length === 1) {
+    structuredQuery.where = {
+      fieldFilter: {
+        field: { fieldPath: filters[0].field },
+        op: filters[0].op,
+        value: toValue(filters[0].value),
+      },
+    };
+  } else if (filters.length > 1) {
+    structuredQuery.where = {
+      compositeFilter: {
+        op: "AND",
+        filters: filters.map(f => ({
+          fieldFilter: {
+            field: { fieldPath: f.field },
+            op: f.op,
+            value: toValue(f.value),
+          },
+        })),
+      },
+    };
+  }
+
+  if (options?.orderBy) {
+    structuredQuery.orderBy = [
+      {
+        field: { fieldPath: options.orderBy.field },
+        direction: options.orderBy.direction ?? "ASCENDING",
+      },
+    ];
+  }
+
+  const url = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents:runQuery`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ structuredQuery }),
+  });
+
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Firestore REST query ${res.status}: ${body}`);
+  }
+
+  const results: any[] = await res.json();
+  const docs: Array<{ id: string } & Record<string, unknown>> = [];
+
+  for (const item of results) {
+    if (!item.document) continue;
+    const nameParts: string[] = item.document.name.split("/");
+    const id = nameParts[nameParts.length - 1];
+    const data = fromDoc(item.document);
+    docs.push({ id, ...data });
+  }
+
+  return docs;
 }

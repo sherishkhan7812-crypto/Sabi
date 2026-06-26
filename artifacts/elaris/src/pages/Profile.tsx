@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useParams, useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
-import { restGetDoc, restUpdateDoc, restDocExists, restSetDoc } from "@/lib/firestoreRest";
+import { restGetDoc, restUpdateDoc, restDeleteDoc, restDocExists, restSetDoc } from "@/lib/firestoreRest";
 import { LayoutSidebar } from "@/components/Layout";
 
 interface UserProfile {
@@ -56,6 +56,8 @@ export default function Profile() {
   const [isPrivate, setIsPrivate] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const [username, setUsername] = useState("");
+  const [usernameAvail, setUsernameAvail] = useState<"" | "checking" | "available" | "taken">("") ;
   const [startingChat, setStartingChat] = useState(false);
   const [, navigate] = useLocation();
 
@@ -83,6 +85,7 @@ export default function Profile() {
     if (isOwn && userProfile) {
       setProfile(userProfile as unknown as UserProfile);
       setDisplayName(userProfile.displayName ?? "");
+      setUsername(userProfile.username ?? "");
       setBio(userProfile.bio ?? "");
       setIsPrivate(userProfile.isPrivate ?? false);
       setLoading(false);
@@ -94,12 +97,13 @@ export default function Profile() {
           const p = data as unknown as UserProfile;
           setProfile(p);
           setDisplayName(p.displayName ?? "");
+          setUsername(p.username ?? "");
           setBio(p.bio ?? "");
           setIsPrivate(p.isPrivate ?? false);
         } else if (isOwn && userProfile) {
-          // Firestore doc missing but we have auth profile — use that
           setProfile(userProfile as unknown as UserProfile);
           setDisplayName(userProfile.displayName ?? "");
+          setUsername(userProfile.username ?? "");
           setBio(userProfile.bio ?? "");
           setIsPrivate(userProfile.isPrivate ?? false);
         } else if (!isOwn) {
@@ -110,10 +114,10 @@ export default function Profile() {
       })
       .catch(err => {
         console.error("[Elaris] Profile fetch error:", err);
-        // For own profile: fall back to whatever AuthContext has
         if (isOwn && userProfile) {
           setProfile(userProfile as unknown as UserProfile);
           setDisplayName(userProfile.displayName ?? "");
+          setUsername(userProfile.username ?? "");
           setBio(userProfile.bio ?? "");
           setIsPrivate(userProfile.isPrivate ?? false);
         } else if (isOwn) {
@@ -223,11 +227,33 @@ export default function Profile() {
   const cancelEdit = () => {
     if (profile) {
       setDisplayName(profile.displayName ?? "");
+      setUsername(profile.username ?? "");
       setBio(profile.bio ?? "");
       setIsPrivate(profile.isPrivate ?? false);
     }
     setSaveError("");
+    setUsernameAvail("");
     setEditing(false);
+  };
+
+  const checkUsernameAvail = async () => {
+    const newHandle = username.trim().toLowerCase();
+    if (!profile) return;
+    if (newHandle === (profile.username || "").toLowerCase()) {
+      setUsernameAvail("");
+      return;
+    }
+    if (!/^[a-z0-9_]{3,20}$/.test(newHandle)) {
+      setUsernameAvail("");
+      return;
+    }
+    setUsernameAvail("checking");
+    try {
+      const taken = await restDocExists("usernames", newHandle);
+      setUsernameAvail(taken ? "taken" : "available");
+    } catch {
+      setUsernameAvail("");
+    }
   };
 
   const saveProfile = async () => {
@@ -235,16 +261,48 @@ export default function Profile() {
       setSaveError("Display name cannot be empty.");
       return;
     }
+    const newHandle = username.trim().toLowerCase();
+    if (!/^[a-z0-9_]{3,20}$/.test(newHandle)) {
+      setSaveError("Username must be 3–20 characters using only letters, numbers, and underscores.");
+      return;
+    }
     setSaving(true);
     setSaveError("");
     try {
+      const oldHandle = (profile?.username || "").toLowerCase();
+      const usernameChanged = newHandle !== oldHandle;
+
+      if (usernameChanged) {
+        // Check the new handle isn't already taken
+        const taken = await restDocExists("usernames", newHandle);
+        if (taken) {
+          setSaveError(`@${newHandle} is already taken. Please choose a different username.`);
+          setSaving(false);
+          return;
+        }
+        // Remove old username index doc, create new one
+        if (oldHandle) await restDeleteDoc("usernames", oldHandle);
+        await restSetDoc("usernames", newHandle, { uid: user.uid });
+      }
+
       await restUpdateDoc("users", user.uid, {
         displayName: displayName.trim(),
         bio: bio.trim(),
         isPrivate,
+        ...(usernameChanged ? { username: newHandle } : {}),
       });
+
       await refreshProfile();
-      setProfile(p => p ? { ...p, displayName: displayName.trim(), bio: bio.trim(), isPrivate } : null);
+      setProfile(p =>
+        p ? {
+          ...p,
+          displayName: displayName.trim(),
+          bio: bio.trim(),
+          isPrivate,
+          ...(usernameChanged ? { username: newHandle } : {}),
+        } : null
+      );
+      setUsernameAvail("");
       setEditing(false);
     } catch (err: any) {
       console.error("[Elaris] Save profile error:", err);
@@ -519,11 +577,30 @@ export default function Profile() {
               </div>
               <div>
                 <label style={{ fontSize: 11, color: "var(--text-secondary)", letterSpacing: "0.06em", fontWeight: 600, textTransform: "uppercase" }}>Username</label>
-                <div className="input-dark" style={{ marginTop: 6, color: "var(--text-secondary)", display: "flex", alignItems: "center", gap: 6, cursor: "not-allowed", opacity: 0.7 }}>
-                  <span style={{ color: "var(--gold)" }}>@</span>
-                  <span>{profile.username}</span>
-                  <span style={{ marginLeft: "auto", fontSize: 11 }}>Cannot change</span>
+                <div style={{ marginTop: 6, display: "flex", alignItems: "center", background: "rgba(255,255,255,0.04)", border: `1px solid ${usernameAvail === "taken" ? "rgba(248,113,113,0.5)" : usernameAvail === "available" ? "rgba(34,197,94,0.5)" : "var(--border-gold)"}`, borderRadius: 12, transition: "border-color 0.2s" }}>
+                  <span style={{ color: "var(--gold)", paddingLeft: 14, fontSize: 15, flexShrink: 0 }}>@</span>
+                  <input
+                    type="text"
+                    style={{ flex: 1, background: "transparent", border: "none", outline: "none", color: "var(--text-primary)", fontSize: 14, padding: "12px 10px 12px 6px", fontFamily: "inherit" }}
+                    value={username}
+                    onChange={e => {
+                      setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""));
+                      setUsernameAvail("");
+                    }}
+                    onBlur={checkUsernameAvail}
+                    placeholder="yourhandle"
+                    maxLength={20}
+                    autoComplete="username"
+                  />
+                  {usernameAvail !== "" && (
+                    <span style={{ paddingRight: 12, fontSize: 12, fontWeight: 500, flexShrink: 0, color: usernameAvail === "checking" ? "var(--text-secondary)" : usernameAvail === "available" ? "#22c55e" : "#f87171" }}>
+                      {usernameAvail === "checking" ? "Checking…" : usernameAvail === "available" ? "✓ Available" : "✗ Taken"}
+                    </span>
+                  )}
                 </div>
+                <p style={{ fontSize: 11, color: "var(--text-secondary)", marginTop: 4 }}>
+                  3–20 chars · letters, numbers, underscores only
+                </p>
               </div>
               <div>
                 <label style={{ fontSize: 11, color: "var(--text-secondary)", letterSpacing: "0.06em", fontWeight: 600, textTransform: "uppercase" }}>Bio</label>

@@ -2,6 +2,31 @@ import { useState } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
 
+function loginErrMsg(err: any): string {
+  const code: string = err?.code ?? "";
+  const msg: string = err?.message ?? "";
+  // Firebase v9+ uses auth/invalid-credential; some versions use auth/invalid-login-credentials
+  if (
+    code === "auth/invalid-credential" ||
+    code === "auth/invalid-login-credentials" ||
+    code === "auth/user-not-found" ||
+    code === "auth/wrong-password"
+  ) {
+    return "Invalid email or password. Please check your credentials and try again.";
+  }
+  if (code === "auth/too-many-requests") {
+    return "Too many failed attempts. Please wait a few minutes before trying again.";
+  }
+  if (code === "auth/user-disabled") {
+    return "This account has been disabled.";
+  }
+  if (code === "auth/network-request-failed") {
+    return "Network error. Please check your connection and try again.";
+  }
+  // Show the raw Firebase error code so we can diagnose unknown issues
+  return `Sign-in failed (${code || "unknown"}): ${msg}`;
+}
+
 export default function Login() {
   const { login } = useAuth();
   const [email, setEmail] = useState("");
@@ -14,13 +39,11 @@ export default function Login() {
     setError("");
     setLoading(true);
     try {
-      await login(email, password);
+      // Trim email to avoid invisible whitespace mismatches
+      await login(email.trim(), password);
     } catch (err: any) {
-      setError(
-        err.code === "auth/invalid-credential"
-          ? "Invalid email or password."
-          : err.message || "Login failed."
-      );
+      console.error("[Elaris] Login error code:", err?.code, "message:", err?.message);
+      setError(loginErrMsg(err));
     } finally {
       setLoading(false);
     }
@@ -87,7 +110,7 @@ export default function Login() {
               />
             </div>
             {error && (
-              <p style={{ color: "#f87171", fontSize: 13, background: "rgba(248,113,113,0.08)", border: "1px solid rgba(248,113,113,0.2)", borderRadius: 8, padding: "8px 12px" }}>
+              <p style={{ color: "#f87171", fontSize: 13, background: "rgba(248,113,113,0.08)", border: "1px solid rgba(248,113,113,0.2)", borderRadius: 8, padding: "8px 12px", lineHeight: 1.5 }}>
                 {error}
               </p>
             )}

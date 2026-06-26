@@ -17,15 +17,21 @@ export function useTypingIndicator(
   // Real-time listener for the other user's typing status (SDK onSnapshot is fine)
   useEffect(() => {
     if (!chatId || !otherUid) return;
-    const unsub = onSnapshot(doc(db, "chats", chatId), (snap) => {
-      if (!snap.exists()) return;
-      const data = snap.data();
-      const typingAt = data[`typing_${otherUid}`];
-      if (!typingAt) { setOtherIsTyping(false); return; }
-      // Handle both Timestamp and ISO string
-      const ts = typingAt.toDate ? typingAt.toDate() : new Date(typingAt as string);
-      setOtherIsTyping(Date.now() - ts.getTime() < TYPING_TIMEOUT_MS * 2);
-    });
+    const unsub = onSnapshot(
+      doc(db, "chats", chatId),
+      (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data();
+        const typingAt = data[`typing_${otherUid}`];
+        if (!typingAt) { setOtherIsTyping(false); return; }
+        const ts = typingAt.toDate ? typingAt.toDate() : new Date(typingAt as string);
+        setOtherIsTyping(Date.now() - ts.getTime() < TYPING_TIMEOUT_MS * 2);
+      },
+      (_err) => {
+        // Permission denied or network error — silently reset
+        setOtherIsTyping(false);
+      }
+    );
     return unsub;
   }, [chatId, otherUid]);
 

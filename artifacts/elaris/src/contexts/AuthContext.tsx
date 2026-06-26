@@ -40,24 +40,57 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const fetchProfile = async (uid: string) => {
+  const fetchProfile = async (uid: string, authUser?: User | null) => {
     try {
       const data = await restGetDoc("users", uid);
-      if (data) setUserProfile(data as unknown as UserProfile);
+      if (data) {
+        setUserProfile(data as unknown as UserProfile);
+      } else if (authUser) {
+        // Document not found — build a minimal profile from auth data so the UI
+        // isn't broken on first load or when Firestore hasn't synced yet.
+        setUserProfile({
+          uid: authUser.uid,
+          username: authUser.email?.split("@")[0]?.toLowerCase().replace(/[^a-z0-9_]/g, "") || "user",
+          displayName: authUser.displayName || authUser.email?.split("@")[0] || "User",
+          email: authUser.email || "",
+          bio: "",
+          avatar: authUser.photoURL || "",
+          isPrivate: false,
+          createdAt: authUser.metadata.creationTime || new Date().toISOString(),
+          friends: [],
+          savedMessages: [],
+        });
+      }
     } catch (err) {
       console.error("[Elaris] fetchProfile error:", err);
+      // Firestore unavailable (rules / network) — construct minimal profile from
+      // auth data so pages don't render empty or crash.
+      if (authUser) {
+        setUserProfile({
+          uid: authUser.uid,
+          username: authUser.email?.split("@")[0]?.toLowerCase().replace(/[^a-z0-9_]/g, "") || "user",
+          displayName: authUser.displayName || authUser.email?.split("@")[0] || "User",
+          email: authUser.email || "",
+          bio: "",
+          avatar: authUser.photoURL || "",
+          isPrivate: false,
+          createdAt: authUser.metadata.creationTime || new Date().toISOString(),
+          friends: [],
+          savedMessages: [],
+        });
+      }
     }
   };
 
   const refreshProfile = async () => {
-    if (user) await fetchProfile(user.uid);
+    if (user) await fetchProfile(user.uid, user);
   };
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (u) => {
       setUser(u);
       if (u) {
-        await fetchProfile(u.uid);
+        await fetchProfile(u.uid, u);
       } else {
         setUserProfile(null);
       }

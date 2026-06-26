@@ -12,15 +12,21 @@ export function useUserPresence(uid: string | undefined): PresenceState {
 
   useEffect(() => {
     if (!uid) return;
-    const unsub = onSnapshot(doc(db, "users", uid), (snap) => {
-      if (snap.exists()) {
-        const data = snap.data();
-        setPresence({
-          isOnline: data.isOnline === true,
-          lastSeen: data.lastSeen || null,
-        });
+    const unsub = onSnapshot(
+      doc(db, "users", uid),
+      (snap) => {
+        if (snap.exists()) {
+          const data = snap.data();
+          setPresence({
+            isOnline: data.isOnline === true,
+            lastSeen: data.lastSeen || null,
+          });
+        }
+      },
+      (_err) => {
+        // Permission denied or network error — stay at defaults, don't crash
       }
-    });
+    );
     return unsub;
   }, [uid]);
 

@@ -102,7 +102,8 @@ export async function restDocExists(
   collectionPath: string,
   id: string
 ): Promise<boolean> {
-  const res = await fetch(`${BASE}/${collectionPath}/${encodeURIComponent(id)}`);
+  const headers = await authHeader();
+  const res = await fetch(`${BASE}/${collectionPath}/${encodeURIComponent(id)}`, { headers });
   if (res.status === 404) return false;
   if (res.status === 200) return true;
   if (res.status === 401 || res.status === 403) return false;

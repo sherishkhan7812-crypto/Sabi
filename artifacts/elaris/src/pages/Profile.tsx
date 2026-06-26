@@ -91,13 +91,31 @@ export default function Profile() {
           setDisplayName(p.displayName ?? "");
           setBio(p.bio ?? "");
           setIsPrivate(p.isPrivate ?? false);
+        } else if (isOwn && userProfile) {
+          // Firestore doc missing but we have auth profile — use that
+          setProfile(userProfile as unknown as UserProfile);
+          setDisplayName(userProfile.displayName ?? "");
+          setBio(userProfile.bio ?? "");
+          setIsPrivate(userProfile.isPrivate ?? false);
         } else if (!isOwn) {
           setError("User not found.");
+        } else {
+          setError("Profile not set up yet.");
         }
       })
       .catch(err => {
         console.error("[Elaris] Profile fetch error:", err);
-        if (!isOwn) setError("Could not load profile. Please try again.");
+        // For own profile: fall back to whatever AuthContext has
+        if (isOwn && userProfile) {
+          setProfile(userProfile as unknown as UserProfile);
+          setDisplayName(userProfile.displayName ?? "");
+          setBio(userProfile.bio ?? "");
+          setIsPrivate(userProfile.isPrivate ?? false);
+        } else if (isOwn) {
+          setError("Could not load profile — check your Firestore rules.");
+        } else {
+          setError("Could not load profile. Please try again.");
+        }
       })
       .finally(() => setLoading(false));
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -193,7 +211,24 @@ export default function Profile() {
     );
   }
 
-  if (!profile) return null;
+  if (!profile) {
+    return (
+      <LayoutSidebar>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100%", gap: 14 }}>
+          <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="rgba(201,168,76,0.3)" strokeWidth="1.5">
+            <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" /><circle cx="12" cy="7" r="4" />
+          </svg>
+          <p style={{ color: "var(--text-secondary)", fontSize: 14 }}>Profile unavailable</p>
+          <p style={{ color: "rgba(240,234,214,0.35)", fontSize: 12, textAlign: "center", maxWidth: 280, lineHeight: 1.6 }}>
+            Could not load profile data. Check your Firestore security rules in the Firebase Console and ensure read access is allowed.
+          </p>
+          <button className="btn-ghost" style={{ padding: "8px 20px", borderRadius: 10, fontSize: 13 }} onClick={() => window.location.reload()}>
+            Retry
+          </button>
+        </div>
+      </LayoutSidebar>
+    );
+  }
 
   return (
     <LayoutSidebar>

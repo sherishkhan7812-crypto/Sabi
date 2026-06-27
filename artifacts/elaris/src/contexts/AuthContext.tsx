@@ -24,6 +24,16 @@ interface UserProfile {
   createdAt: any;
   friends: string[];
   savedMessages: string[];
+  // Privacy
+  showOnlineStatus?: boolean;
+  showLastSeen?: boolean;
+  readReceipts?: boolean;
+  // Chat preferences
+  pinnedChats?: string[];
+  mutedChats?: string[];
+  archivedChats?: string[];
+  hiddenChats?: string[];
+  hiddenPin?: string;
 }
 
 interface AuthContextType {

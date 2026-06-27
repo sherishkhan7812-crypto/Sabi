@@ -22,6 +22,7 @@ interface Message {
   replyText?: string;
   reactions?: Record<string, string[]>;
   pinned?: boolean;
+  seenAt?: string | null;
 }
 
 const REACTIONS = ["❤️", "👍", "😂", "😮", "🔥", "👏"];
@@ -31,6 +32,25 @@ function formatTime(ts: any): string {
   const d = ts.toDate ? ts.toDate() : new Date(ts as string);
   if (isNaN(d.getTime())) return "";
   return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+function formatDateSeparator(ts: any): string {
+  if (!ts) return "";
+  const d = ts.toDate ? ts.toDate() : new Date(ts as string);
+  if (isNaN(d.getTime())) return "";
+  const now = new Date();
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (d.toDateString() === now.toDateString()) return "Today";
+  if (d.toDateString() === yesterday.toDateString()) return "Yesterday";
+  return d.toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
+}
+
+function isSameDay(ts1: any, ts2: any): boolean {
+  if (!ts1 || !ts2) return false;
+  const d1 = ts1.toDate ? ts1.toDate() : new Date(ts1 as string);
+  const d2 = ts2.toDate ? ts2.toDate() : new Date(ts2 as string);
+  return d1.toDateString() === d2.toDateString();
 }
 
 function TypingDots() {
@@ -54,6 +74,26 @@ function TypingDots() {
   );
 }
 
+/** Double-tick SVG — grey = delivered, gold = seen */
+function SeenTicks({ seen }: { seen: boolean }) {
+  const color = seen ? "var(--gold)" : "rgba(255,255,255,0.35)";
+  return (
+    <svg width="16" height="10" viewBox="0 0 16 10" fill="none" style={{ flexShrink: 0 }}>
+      <polyline points="1,5 4,8 9,2" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      <polyline points="6,5 9,8 14,2" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** Single tick — message sending/sent */
+function SingleTick() {
+  return (
+    <svg width="12" height="10" viewBox="0 0 12 10" fill="none" style={{ flexShrink: 0 }}>
+      <polyline points="1,5 4,8 11,1" stroke="rgba(255,255,255,0.35)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export default function Chat() {
   const { chatId } = useParams<{ chatId: string }>();
   const { user, userProfile } = useAuth();
@@ -73,8 +113,10 @@ export default function Chat() {
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
   const [, navigate] = useLocation();
   const otherUnreadRef = useRef(0);
+  const otherUidRef = useRef<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const hasMarkedSeenRef = useRef(false);
 
   const { isOnline, lastSeen } = useUserPresence(other?.uid);
   const { otherIsTyping, setTyping, clearTyping } = useTypingIndicator(chatId, user?.uid, other?.uid);
@@ -87,7 +129,7 @@ export default function Chat() {
       const members = chatData.members as string[];
       const otherUid = members.find(m => m !== user.uid);
       if (!otherUid) return;
-      // Track other user's current unread for incrementing when we send
+      otherUidRef.current = otherUid;
       otherUnreadRef.current = (chatData[`unread_${otherUid}`] as number) || 0;
       return restGetDoc("users", otherUid).then(userData => {
         if (userData) setOther({ uid: otherUid, ...userData });
@@ -95,9 +137,10 @@ export default function Chat() {
     }).catch(err => console.error("[Elaris] Load chat error:", err));
   }, [chatId, user]);
 
-  // Real-time messages listener (SDK onSnapshot works fine)
+  // Real-time messages listener
   useEffect(() => {
     if (!chatId || !user) return;
+    hasMarkedSeenRef.current = false;
     const q = query(
       collection(db, "chats", chatId, "messages"),
       orderBy("createdAt", "asc")
@@ -108,6 +151,20 @@ export default function Chat() {
       setPinnedMsg(msgs.filter(m => m.pinned).at(-1) ?? null);
       setLoading(false);
       setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 60);
+
+      // Mark incoming messages as seen (only once per chat open)
+      if (!hasMarkedSeenRef.current && user) {
+        const unseenFromOther = msgs.filter(
+          m => m.senderId !== user.uid && !m.seenAt
+        );
+        if (unseenFromOther.length > 0) {
+          hasMarkedSeenRef.current = true;
+          const now = new Date().toISOString();
+          unseenFromOther.forEach(m => {
+            restUpdateDoc(`chats/${chatId}/messages`, m.id, { seenAt: now }).catch(() => {});
+          });
+        }
+      }
     }, () => setLoading(false));
 
     // Clear our own unread on open
@@ -130,6 +187,7 @@ export default function Chat() {
         senderId: user.uid,
         createdAt: now,
         edited: false,
+        seenAt: null,
       };
       if (replyTo) {
         msgData.replyTo = replyTo.id;
@@ -145,7 +203,7 @@ export default function Chat() {
       });
     } catch (err) {
       console.error("[Elaris] sendMessage error:", err);
-      setText(trimmed); // restore on error
+      setText(trimmed);
     } finally {
       setSending(false);
       inputRef.current?.focus();
@@ -358,189 +416,209 @@ export default function Chat() {
                 const reactions = msg.reactions || {};
                 const prevMsg = filtered[idx - 1];
                 const showSender = !prevMsg || prevMsg.senderId !== msg.senderId;
+                const showDate = !prevMsg || !isSameDay(prevMsg.createdAt, msg.createdAt);
+                const isSeen = isMine && !!msg.seenAt;
+                const isDelivered = isMine && !msg.seenAt;
 
                 return (
-                  <div
-                    key={msg.id}
-                    style={{ display: "flex", flexDirection: "column", alignItems: isMine ? "flex-end" : "flex-start", marginTop: showSender && idx > 0 ? 8 : 0 }}
-                    className="fade-in"
-                  >
-                    {/* Reply quote */}
-                    {msg.replyText && (
-                      <div style={{
-                        fontSize: 11, color: "var(--text-secondary)",
-                        background: "rgba(255,255,255,0.04)", borderLeft: "2px solid var(--gold)",
-                        padding: "4px 10px", borderRadius: "4px 8px 8px 4px",
-                        marginBottom: 3, maxWidth: "72%",
-                        overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
-                      }}>
-                        ↩ {msg.replyText}
+                  <div key={msg.id}>
+                    {/* Date separator */}
+                    {showDate && (
+                      <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "12px 0 8px" }}>
+                        <div style={{ flex: 1, height: 1, background: "var(--border-subtle)" }} />
+                        <span style={{
+                          fontSize: 11, color: "var(--text-secondary)", fontWeight: 500,
+                          padding: "3px 10px", background: "rgba(255,255,255,0.04)",
+                          borderRadius: 20, border: "1px solid var(--border-subtle)", letterSpacing: "0.03em",
+                        }}>
+                          {formatDateSeparator(msg.createdAt)}
+                        </span>
+                        <div style={{ flex: 1, height: 1, background: "var(--border-subtle)" }} />
                       </div>
                     )}
 
-                    {/* Bubble row */}
-                    <div style={{ display: "flex", alignItems: "flex-end", gap: 6, maxWidth: "78%" }}>
-                      {!isMine && showSender && (
-                        <Avatar src={other?.avatar} name={other?.displayName || "?"} size={26} />
-                      )}
-                      {!isMine && !showSender && <div style={{ width: 26 }} />}
-
-                      {/* My messages: action btn on left */}
-                      {isMine && (
-                        <button
-                          onClick={e => { e.stopPropagation(); setActiveMenu(activeMenu === msg.id ? null : msg.id); setShowReactionPicker(null); }}
-                          style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-secondary)", padding: "4px 2px", opacity: activeMenu === msg.id ? 1 : 0.4, flexShrink: 0 }}
-                        >
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                            <circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" />
-                          </svg>
-                        </button>
-                      )}
-
-                      <div
-                        className={isMine ? "bubble-sent" : "bubble-recv"}
-                        style={{ position: "relative" }}
-                      >
-                        {msg.pinned && (
-                          <span style={{ fontSize: 9, marginBottom: 2, display: "block", opacity: 0.6 }}>📌</span>
-                        )}
-                        <span style={{ fontSize: 14, lineHeight: 1.55 }}>{msg.text}</span>
-                        <div style={{ fontSize: 10, marginTop: 3, opacity: 0.55, textAlign: "right", display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 4 }}>
-                          {msg.edited && <span>edited</span>}
-                          <span>{formatTime(msg.createdAt)}</span>
-                          {isMine && (
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                              <polyline points="20 6 9 17 4 12" />
-                            </svg>
-                          )}
+                    <div
+                      style={{ display: "flex", flexDirection: "column", alignItems: isMine ? "flex-end" : "flex-start", marginTop: showSender && idx > 0 && !showDate ? 8 : 0 }}
+                      className="fade-in"
+                    >
+                      {/* Reply quote */}
+                      {msg.replyText && (
+                        <div style={{
+                          fontSize: 11, color: "var(--text-secondary)",
+                          background: "rgba(255,255,255,0.04)", borderLeft: "2px solid var(--gold)",
+                          padding: "4px 10px", borderRadius: "4px 8px 8px 4px",
+                          marginBottom: 3, maxWidth: "72%",
+                          overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+                        }}>
+                          ↩ {msg.replyText}
                         </div>
-                      </div>
-
-                      {/* Their messages: action btn on right */}
-                      {!isMine && (
-                        <button
-                          onClick={e => { e.stopPropagation(); setActiveMenu(activeMenu === msg.id ? null : msg.id); setShowReactionPicker(null); }}
-                          style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-secondary)", padding: "4px 2px", opacity: activeMenu === msg.id ? 1 : 0.4, flexShrink: 0 }}
-                        >
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                            <circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" />
-                          </svg>
-                        </button>
                       )}
-                    </div>
 
-                    {/* Reaction bubbles */}
-                    {Object.entries(reactions).some(([, uids]) => uids.length > 0) && (
-                      <div style={{ display: "flex", gap: 4, marginTop: 3, flexWrap: "wrap" }}>
-                        {Object.entries(reactions)
-                          .filter(([, uids]) => uids.length > 0)
-                          .map(([emoji, uids]) => (
-                            <button
-                              key={emoji}
-                              onClick={e => { e.stopPropagation(); toggleReaction(msg.id, emoji); }}
-                              style={{
-                                background: uids.includes(user?.uid || "") ? "rgba(201,168,76,0.15)" : "rgba(255,255,255,0.06)",
-                                border: `1px solid ${uids.includes(user?.uid || "") ? "var(--border-gold)" : "rgba(255,255,255,0.1)"}`,
-                                borderRadius: 999, padding: "2px 7px", fontSize: 12, cursor: "pointer",
-                                display: "flex", alignItems: "center", gap: 4,
-                              }}
-                            >
-                              {emoji} <span style={{ color: "var(--text-secondary)", fontSize: 11 }}>{uids.length}</span>
-                            </button>
-                          ))}
-                      </div>
-                    )}
+                      {/* Bubble row */}
+                      <div style={{ display: "flex", alignItems: "flex-end", gap: 6, maxWidth: "78%" }}>
+                        {!isMine && showSender && (
+                          <Avatar src={other?.avatar} name={other?.displayName || "?"} size={26} />
+                        )}
+                        {!isMine && !showSender && <div style={{ width: 26 }} />}
 
-                    {/* Save feedback */}
-                    {saveFeedback === msg.id && (
-                      <p style={{ fontSize: 10, color: "var(--gold)", marginTop: 2 }}>Saved ✓</p>
-                    )}
-
-                    {/* Context action menu */}
-                    {activeMenu === msg.id && (
-                      <div
-                        style={{
-                          display: "flex", gap: 6, marginTop: 6, padding: "6px 8px",
-                          background: "rgba(12,12,12,0.97)", border: "1px solid var(--border-gold)",
-                          borderRadius: 12, flexWrap: "wrap",
-                        }}
-                        onClick={e => e.stopPropagation()}
-                      >
-                        <ActionChip icon="↩" label="Reply" onClick={() => startReply(msg)} />
-                        <ActionChip
-                          icon={
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                              <line x1="12" y1="17" x2="12" y2="22" /><path d="M5 17H19V13L17 11V6H7V11L5 13V17Z" />
-                            </svg>
-                          }
-                          label={msg.pinned ? "Unpin" : "Pin"}
-                          onClick={() => pinMessage(msg)}
-                        />
-                        <ActionChip
-                          icon={
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                              <path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z" />
-                            </svg>
-                          }
-                          label="Save"
-                          onClick={() => saveMessage(msg)}
-                        />
-                        <ActionChip
-                          icon="😊"
-                          label="React"
-                          onClick={() => { setShowReactionPicker(showReactionPicker === msg.id ? null : msg.id); setActiveMenu(null); }}
-                        />
+                        {/* My messages: action btn on left */}
                         {isMine && (
+                          <button
+                            onClick={e => { e.stopPropagation(); setActiveMenu(activeMenu === msg.id ? null : msg.id); setShowReactionPicker(null); }}
+                            style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-secondary)", padding: "4px 2px", opacity: activeMenu === msg.id ? 1 : 0.4, flexShrink: 0 }}
+                          >
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                              <circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" />
+                            </svg>
+                          </button>
+                        )}
+
+                        <div
+                          className={isMine ? "bubble-sent" : "bubble-recv"}
+                          style={{ position: "relative" }}
+                        >
+                          {msg.pinned && (
+                            <span style={{ fontSize: 9, marginBottom: 2, display: "block", opacity: 0.6 }}>📌</span>
+                          )}
+                          <span style={{ fontSize: 14, lineHeight: 1.55 }}>{msg.text}</span>
+                          {/* Time + status row */}
+                          <div style={{ fontSize: 10, marginTop: 3, display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 4, opacity: 0.7 }}>
+                            {msg.edited && <span style={{ fontStyle: "italic" }}>edited</span>}
+                            <span>{formatTime(msg.createdAt)}</span>
+                            {isMine && (
+                              isDelivered
+                                ? <SingleTick />
+                                : <SeenTicks seen={isSeen} />
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Their messages: action btn on right */}
+                        {!isMine && (
+                          <button
+                            onClick={e => { e.stopPropagation(); setActiveMenu(activeMenu === msg.id ? null : msg.id); setShowReactionPicker(null); }}
+                            style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-secondary)", padding: "4px 2px", opacity: activeMenu === msg.id ? 1 : 0.4, flexShrink: 0 }}
+                          >
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                              <circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" />
+                            </svg>
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Reaction bubbles */}
+                      {Object.entries(reactions).some(([, uids]) => uids.length > 0) && (
+                        <div style={{ display: "flex", gap: 4, marginTop: 3, flexWrap: "wrap" }}>
+                          {Object.entries(reactions)
+                            .filter(([, uids]) => uids.length > 0)
+                            .map(([emoji, uids]) => (
+                              <button
+                                key={emoji}
+                                onClick={e => { e.stopPropagation(); toggleReaction(msg.id, emoji); }}
+                                style={{
+                                  background: uids.includes(user?.uid || "") ? "rgba(201,168,76,0.15)" : "rgba(255,255,255,0.06)",
+                                  border: `1px solid ${uids.includes(user?.uid || "") ? "var(--border-gold)" : "rgba(255,255,255,0.1)"}`,
+                                  borderRadius: 999, padding: "2px 7px", fontSize: 12, cursor: "pointer",
+                                  display: "flex", alignItems: "center", gap: 4,
+                                }}
+                              >
+                                {emoji} <span style={{ color: "var(--text-secondary)", fontSize: 11 }}>{uids.length}</span>
+                              </button>
+                            ))}
+                        </div>
+                      )}
+
+                      {/* Save feedback */}
+                      {saveFeedback === msg.id && (
+                        <p style={{ fontSize: 10, color: "var(--gold)", marginTop: 2 }}>Saved ✓</p>
+                      )}
+
+                      {/* Context action menu */}
+                      {activeMenu === msg.id && (
+                        <div
+                          style={{
+                            display: "flex", gap: 6, marginTop: 6, padding: "6px 8px",
+                            background: "rgba(12,12,12,0.97)", border: "1px solid var(--border-gold)",
+                            borderRadius: 12, flexWrap: "wrap",
+                          }}
+                          onClick={e => e.stopPropagation()}
+                        >
+                          <ActionChip icon="↩" label="Reply" onClick={() => startReply(msg)} />
                           <ActionChip
                             icon={
                               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
-                                <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
+                                <line x1="12" y1="17" x2="12" y2="22" /><path d="M5 17H19V13L17 11V6H7V11L5 13V17Z" />
                               </svg>
                             }
-                            label="Edit"
-                            onClick={() => { setEditingMsg(msg); setEditText(msg.text); setActiveMenu(null); }}
+                            label={msg.pinned ? "Unpin" : "Pin"}
+                            onClick={() => pinMessage(msg)}
                           />
-                        )}
-                        {isMine && (
                           <ActionChip
                             icon={
-                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#f87171" strokeWidth="2">
-                                <polyline points="3 6 5 6 21 6" />
-                                <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" />
+                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                <path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z" />
                               </svg>
                             }
-                            label="Delete"
-                            labelStyle={{ color: "#f87171" }}
-                            onClick={() => deleteMessage(msg.id)}
+                            label="Save"
+                            onClick={() => saveMessage(msg)}
                           />
-                        )}
-                      </div>
-                    )}
+                          <ActionChip
+                            icon="😊"
+                            label="React"
+                            onClick={() => { setShowReactionPicker(showReactionPicker === msg.id ? null : msg.id); setActiveMenu(null); }}
+                          />
+                          {isMine && (
+                            <ActionChip
+                              icon={
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                  <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
+                                  <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
+                                </svg>
+                              }
+                              label="Edit"
+                              onClick={() => { setEditingMsg(msg); setEditText(msg.text); setActiveMenu(null); }}
+                            />
+                          )}
+                          {isMine && (
+                            <ActionChip
+                              icon={
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#f87171" strokeWidth="2">
+                                  <polyline points="3 6 5 6 21 6" />
+                                  <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" />
+                                </svg>
+                              }
+                              label="Delete"
+                              labelStyle={{ color: "#f87171" }}
+                              onClick={() => deleteMessage(msg.id)}
+                            />
+                          )}
+                        </div>
+                      )}
 
-                    {/* Reaction picker */}
-                    {showReactionPicker === msg.id && (
-                      <div
-                        style={{
-                          display: "flex", gap: 4, marginTop: 6, padding: "6px 10px",
-                          background: "rgba(12,12,12,0.97)", border: "1px solid var(--border-gold)",
-                          borderRadius: 12,
-                        }}
-                        onClick={e => e.stopPropagation()}
-                      >
-                        {REACTIONS.map(e => (
-                          <button
-                            key={e}
-                            onClick={() => toggleReaction(msg.id, e)}
-                            style={{ background: "none", border: "none", cursor: "pointer", fontSize: 20, padding: "2px 4px", borderRadius: 6, transition: "transform 0.1s" }}
-                            onMouseEnter={el => { (el.currentTarget as HTMLButtonElement).style.transform = "scale(1.3)"; }}
-                            onMouseLeave={el => { (el.currentTarget as HTMLButtonElement).style.transform = "scale(1)"; }}
-                          >
-                            {e}
-                          </button>
-                        ))}
-                      </div>
-                    )}
+                      {/* Reaction picker */}
+                      {showReactionPicker === msg.id && (
+                        <div
+                          style={{
+                            display: "flex", gap: 4, marginTop: 6, padding: "6px 10px",
+                            background: "rgba(12,12,12,0.97)", border: "1px solid var(--border-gold)",
+                            borderRadius: 12,
+                          }}
+                          onClick={e => e.stopPropagation()}
+                        >
+                          {REACTIONS.map(e => (
+                            <button
+                              key={e}
+                              onClick={() => toggleReaction(msg.id, e)}
+                              style={{ background: "none", border: "none", cursor: "pointer", fontSize: 20, padding: "2px 4px", borderRadius: 6, transition: "transform 0.1s" }}
+                              onMouseEnter={el => { (el.currentTarget as HTMLButtonElement).style.transform = "scale(1.3)"; }}
+                              onMouseLeave={el => { (el.currentTarget as HTMLButtonElement).style.transform = "scale(1)"; }}
+                            >
+                              {e}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 );
               })}

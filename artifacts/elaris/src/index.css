@@ -135,24 +135,47 @@ body {
 .nav-item.active { background: rgba(201, 168, 76, 0.1); color: var(--gold); }
 .nav-item.active svg { color: var(--gold); }
 
-/* Message bubbles */
+/* Message bubbles — premium redesign */
 .bubble-sent {
-  background: linear-gradient(135deg, #c9a84c, #a07830);
-  color: #080808;
-  border-radius: 18px 18px 4px 18px;
-  padding: 10px 14px;
-  max-width: 75%;
+  background: rgba(201, 168, 76, 0.16);
+  border: 1px solid rgba(201, 168, 76, 0.28);
+  color: var(--text-primary);
+  border-radius: 20px 20px 5px 20px;
+  padding: 11px 15px;
+  max-width: 76%;
   word-break: break-word;
+  box-shadow: 0 2px 16px rgba(201, 168, 76, 0.06), 0 1px 3px rgba(0,0,0,0.3);
+  transition: opacity 0.15s;
+}
+.bubble-sent.grouped {
+  border-radius: 20px 5px 5px 20px;
+}
+.bubble-sent.group-end {
+  border-radius: 20px 5px 20px 20px;
 }
 .bubble-recv {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255,255,255,0.08);
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   color: var(--text-primary);
-  border-radius: 18px 18px 18px 4px;
-  padding: 10px 14px;
-  max-width: 75%;
+  border-radius: 20px 20px 20px 5px;
+  padding: 11px 15px;
+  max-width: 76%;
   word-break: break-word;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+  transition: opacity 0.15s;
 }
+.bubble-recv.grouped {
+  border-radius: 5px 20px 20px 20px;
+}
+.bubble-recv.group-end {
+  border-radius: 5px 20px 20px 20px;
+}
+/* Smooth message entry animation */
+@keyframes msgIn {
+  from { opacity: 0; transform: translateY(6px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.msg-row { animation: msgIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) both; }
 
 /* Animated background */
 .bg-animated {

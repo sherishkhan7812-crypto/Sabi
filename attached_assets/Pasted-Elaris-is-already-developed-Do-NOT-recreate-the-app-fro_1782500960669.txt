@@ -1,0 +1,168 @@
+Elaris is already developed. Do NOT recreate the app from scratch.
+
+Current working parts:
+
+- Firebase connected
+- Authentication working
+- User login working
+- Firestore setup done
+- Existing messaging structure exists
+
+Now add remaining features and improve existing structure.
+
+Main priority: make chat the strongest core feature.
+
+1. Fix Existing Navigation
+
+- Make sure all screens load correctly
+- Profile screen should open properly
+- Settings and feature pages should have proper navigation
+- Fix loading states and errors without breaking login
+
+2. User Profile System
+
+Add complete profile:
+
+- Profile photo
+- Username
+- Display name
+- Bio
+- Status
+
+Profile should be connected with Firebase user data.
+
+3. Username Search (Important)
+
+Create easy user finding:
+
+- Search users by username
+- Live search suggestions
+- Open user profile
+- Start chat directly
+
+Make username search fast and simple.
+
+4. Improve Chat System (Main Core)
+
+Add:
+
+- Smooth messaging
+- Message timestamps
+- Sent/delivered/seen status
+- Reply
+- Edit
+- Delete
+- Pin messages
+- Emoji reactions
+
+Keep chat reliable.
+
+5. Hidden Chat Privacy Feature
+
+Add:
+
+- Hide chat option
+- Hidden chats section
+- Hidden chats removed from normal list
+- PIN/password protection for hidden chats
+
+6. Chat Management
+
+Add:
+
+- Pin chats
+- Archive chats
+- Delete chats
+- Mute chats
+- Search messages inside chat
+
+7. Media Features
+
+Prepare support for:
+
+- Images
+- Videos
+- Files
+- Voice messages (future ready)
+
+8. Privacy Settings
+
+Add:
+
+- Hide online status
+- Hide last seen
+- Read receipt control
+- Profile visibility control
+- Block/report users
+
+9. Multi Theme System
+
+Create a complete theme system.
+
+Themes:
+
+- Dark Luxury
+- Glassmorphism
+- Ocean
+- Sunset
+- Minimal White
+- Cyber
+- Premium Gold
+
+Theme changes:
+
+- Background
+- Cards
+- Buttons
+- Chat bubbles
+- UI elements
+
+Save selected theme for each user.
+
+10. Premium Glassmorphism UI
+
+Maintain Elaris identity:
+
+- Black + gold luxury feel
+- Glass cards
+- Blur effects
+- Rounded corners
+- Premium modern design
+
+11. Animations
+
+Add smooth:
+
+- Page transitions
+- Chat opening animation
+- Message animation
+- Theme switching animation
+- Button effects
+
+Keep performance smooth.
+
+12. Settings Page
+
+Add:
+Account:
+
+- Edit profile
+
+Chat:
+
+- Theme
+- Wallpaper
+- Chat settings
+
+Privacy:
+
+- Hidden chats
+- Visibility controls
+
+Development Rule:
+
+Do not remove existing working login/auth/chat.
+
+Add features step-by-step on current Elaris project.
+
+After adding everything, debug each feature separately.

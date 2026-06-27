@@ -1,0 +1,230 @@
+Elaris is already developed and working.
+
+Current working features:
+
+- Login system works
+- Firebase connected
+- User accounts work
+- Send requests works
+- Messaging works
+- Users can send messages
+- Black screen issue solved
+
+Do NOT rebuild the project from scratch.
+Do NOT break existing working features.
+
+Now continue development and transform Elaris from a website into a proper app-like experience.
+
+1. Convert Website Into App Experience
+
+Make Elaris feel like a real mobile application:
+
+Add:
+
+- Mobile responsive design
+- App-like navigation
+- Bottom navigation if suitable
+- Smooth page transitions
+- App-style UI
+- Better mobile layout
+- PWA/app-ready structure
+
+Make it ready for future Android/iOS conversion.
+
+---
+
+2. Improve User Search
+
+Add:
+
+- Search users by username
+- Fast username suggestions
+- User profile preview
+- Open profile
+- Start chat directly
+
+Username finding must be simple and reliable.
+
+---
+
+3. Profile System Upgrade
+
+Add:
+
+- Profile picture
+- Display name
+- Bio
+- Status
+- Edit profile
+
+Save profile information properly.
+
+---
+
+4. Chat System Upgrade (Main Core)
+
+Improve existing chat without breaking it.
+
+Add:
+
+- Message timestamps
+- Sent status
+- Delivered status
+- Seen status
+- Reply message
+- Edit message
+- Delete message
+- Pin message
+- Emoji reactions
+
+Make chat fast and smooth.
+
+---
+
+5. Hidden Chat Privacy Feature
+
+Add:
+
+- Hide chat option
+- Hidden chats section
+- Hidden chats removed from normal chat list
+- PIN/password protection
+
+---
+
+6. Chat Management
+
+Add:
+
+- Pin chats
+- Archive chats
+- Delete chats
+- Mute chats
+- Search messages inside chat
+
+---
+
+7. Privacy Settings
+
+Add:
+
+- Online status control
+- Last seen control
+- Read receipt control
+- Block users
+- Report users
+
+---
+
+8. Multi Theme System
+
+Add complete Elaris customization.
+
+Themes:
+
+- Dark Luxury
+- Glassmorphism
+- Ocean
+- Sunset
+- Minimal White
+- Cyber
+- Premium Gold
+
+Theme changes:
+
+- Background
+- Cards
+- Buttons
+- Chat bubbles
+- UI elements
+
+Save selected theme for each user.
+
+---
+
+9. Premium UI Design
+
+Use Elaris style:
+
+- Dark premium look
+- Glass cards
+- Blur effects
+- Rounded corners
+- Smooth animations
+- Modern icons
+
+---
+
+10. Animations
+
+Add:
+
+- Screen transitions
+- Chat opening animation
+- Message animations
+- Theme switching animation
+- Button interactions
+
+Keep performance smooth.
+
+---
+
+11. Media Ready Chat
+
+Prepare support for:
+
+- Images
+- Videos
+- Files
+- Voice messages
+
+---
+
+12. Settings Page
+
+Create:
+
+Account:
+
+- Edit profile
+
+Chat:
+
+- Themes
+- Wallpaper
+- Chat settings
+
+Privacy:
+
+- Hidden chats
+- Visibility controls
+
+---
+
+13. Testing Requirement (IMPORTANT)
+
+Before showing me the final result:
+
+Test the whole application yourself.
+
+Check:
+
+- Login works
+- Signup works
+- User search works
+- Requests work
+- Accept/reject requests work
+- Chat works
+- Messages send correctly
+- Database updates correctly
+- Profile works
+- Hidden chats work
+- Themes work
+- Settings work
+- Mobile layout works
+
+Find and fix bugs yourself.
+
+Only after testing every feature, show me the final working version.
+
+Do not just add features — make sure everything actually works together.

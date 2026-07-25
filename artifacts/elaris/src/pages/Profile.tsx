@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useParams, useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
-import { restGetDoc, restUpdateDoc, restDocExists, restSetDoc } from "@/lib/firestoreRest";
+import { restGetDoc, restUpdateDoc, restDocExists, restSetDoc, restDeleteDoc } from "@/lib/firestoreRest";
 import { LayoutSidebar } from "@/components/Layout";
 
 interface UserProfile {
@@ -13,7 +13,21 @@ interface UserProfile {
   isPrivate: boolean;
   createdAt: any;
   email?: string;
+  friends?: string[];
+  status?: string;
+  statusText?: string;
 }
+
+const PRESET_STATUSES = [
+  { emoji: "🟢", label: "Online" },
+  { emoji: "🏠", label: "Home" },
+  { emoji: "🔴", label: "Busy" },
+  { emoji: "😴", label: "Sleeping" },
+  { emoji: "📚", label: "Studying" },
+  { emoji: "💼", label: "Office" },
+  { emoji: "✈️", label: "Travelling" },
+  { emoji: "🔕", label: "Do Not Disturb" }
+];
 
 function formatJoinDate(createdAt: any): string {
   if (!createdAt) return "Unknown";
@@ -51,13 +65,22 @@ export default function Profile() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(false);
+  
   const [displayName, setDisplayName] = useState("");
+  const [username, setUsername] = useState("");
   const [bio, setBio] = useState("");
   const [isPrivate, setIsPrivate] = useState(false);
+  const [status, setStatus] = useState("");
+  const [statusText, setStatusText] = useState("");
+  
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [startingChat, setStartingChat] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [, navigate] = useLocation();
+
+  const [relationship, setRelationship] = useState<"none" | "friends" | "sent" | "received">("none");
+  const [requestId, setRequestId] = useState<string | null>(null);
 
   const targetUid = uid || user?.uid;
   const isOwn = !uid || uid === user?.uid;
@@ -68,29 +91,61 @@ export default function Profile() {
     setEditing(false);
     setSaveError("");
 
-    if (!targetUid) {
+    if (!targetUid || !user) {
       setError("Not logged in.");
       setLoading(false);
       return;
     }
 
-    // For own profile, seed from AuthContext immediately while fetching fresh data
     if (isOwn && userProfile) {
-      setProfile(userProfile as unknown as UserProfile);
-      setDisplayName(userProfile.displayName ?? "");
-      setBio(userProfile.bio ?? "");
-      setIsPrivate(userProfile.isPrivate ?? false);
+      const p = userProfile as unknown as UserProfile;
+      setProfile(p);
+      setDisplayName(p.displayName ?? "");
+      setUsername(p.username ?? "");
+      setBio(p.bio ?? "");
+      setIsPrivate(p.isPrivate ?? false);
+      setStatus(p.status ?? "");
+      setStatusText(p.statusText ?? "");
       setLoading(false);
     }
 
     restGetDoc("users", targetUid)
-      .then(data => {
+      .then(async data => {
         if (data) {
           const p = data as unknown as UserProfile;
-          setProfile(p);
-          setDisplayName(p.displayName ?? "");
-          setBio(p.bio ?? "");
-          setIsPrivate(p.isPrivate ?? false);
+          if (isOwn && !userProfile) { // if no auth context profile yet
+            setProfile(p);
+            setDisplayName(p.displayName ?? "");
+            setUsername(p.username ?? "");
+            setBio(p.bio ?? "");
+            setIsPrivate(p.isPrivate ?? false);
+            setStatus(p.status ?? "");
+            setStatusText(p.statusText ?? "");
+          } else if (!isOwn) {
+            setProfile(p);
+            // Relationship check
+            const myProfile = await restGetDoc("users", user.uid);
+            const myFriends = (myProfile?.friends as string[]) || [];
+            if (myFriends.includes(targetUid)) {
+              setRelationship("friends");
+            } else {
+              const reqId1 = `${user.uid}_${targetUid}`;
+              const reqId2 = `${targetUid}_${user.uid}`;
+              const r1 = await restGetDoc("friendRequests", reqId1);
+              if (r1 && r1.status === "pending") {
+                setRelationship("sent");
+                setRequestId(reqId1);
+              } else {
+                const r2 = await restGetDoc("friendRequests", reqId2);
+                if (r2 && r2.status === "pending") {
+                  setRelationship("received");
+                  setRequestId(reqId2);
+                } else {
+                  setRelationship("none");
+                }
+              }
+            }
+          }
         } else if (!isOwn) {
           setError("User not found.");
         }
@@ -100,34 +155,58 @@ export default function Profile() {
         if (!isOwn) setError("Could not load profile. Please try again.");
       })
       .finally(() => setLoading(false));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [targetUid]);
+  }, [targetUid, user, userProfile, isOwn]);
 
   const cancelEdit = () => {
     if (profile) {
       setDisplayName(profile.displayName ?? "");
+      setUsername(profile.username ?? "");
       setBio(profile.bio ?? "");
       setIsPrivate(profile.isPrivate ?? false);
+      setStatus(profile.status ?? "");
+      setStatusText(profile.statusText ?? "");
     }
     setSaveError("");
     setEditing(false);
   };
 
   const saveProfile = async () => {
-    if (!user || !isOwn || !displayName.trim()) {
-      setSaveError("Display name cannot be empty.");
+    if (!user || !isOwn || !displayName.trim() || !username.trim()) {
+      setSaveError("Name and username cannot be empty.");
       return;
     }
     setSaving(true);
     setSaveError("");
     try {
+      const formattedUsername = username.toLowerCase().replace(/[^a-z0-9_]/g, "");
+      if (formattedUsername !== profile?.username) {
+        if (!/^[a-z0-9_]{3,20}$/.test(formattedUsername)) {
+          setSaveError("Username must be 3-20 chars (letters/numbers/underscores).");
+          setSaving(false);
+          return;
+        }
+        const taken = await restDocExists("usernames", formattedUsername);
+        if (taken) {
+          setSaveError("Username is already taken.");
+          setSaving(false);
+          return;
+        }
+        if (profile?.username) {
+          await restDeleteDoc("usernames", profile.username);
+        }
+        await restSetDoc("usernames", formattedUsername, { uid: user.uid });
+      }
+
       await restUpdateDoc("users", user.uid, {
         displayName: displayName.trim(),
+        username: formattedUsername,
         bio: bio.trim(),
         isPrivate,
+        status,
+        statusText: statusText.trim(),
       });
       await refreshProfile();
-      setProfile(p => p ? { ...p, displayName: displayName.trim(), bio: bio.trim(), isPrivate } : null);
+      setProfile(p => p ? { ...p, displayName: displayName.trim(), username: formattedUsername, bio: bio.trim(), isPrivate, status, statusText: statusText.trim() } : null);
       setEditing(false);
     } catch (err: any) {
       console.error("[Elaris] Save profile error:", err);
@@ -156,6 +235,113 @@ export default function Profile() {
       console.error("[Elaris] startChat error:", err);
     } finally {
       setStartingChat(false);
+    }
+  };
+
+  const sendRequest = async () => {
+    if (!user || !profile) return;
+    const rid = `${user.uid}_${profile.uid}`;
+    await restSetDoc("friendRequests", rid, {
+      from: user.uid,
+      to: profile.uid,
+      status: "pending",
+      createdAt: new Date().toISOString()
+    });
+    setRelationship("sent");
+    setRequestId(rid);
+  };
+
+  const acceptRequest = async () => {
+    if (!user || !profile || !requestId) return;
+    await restUpdateDoc("friendRequests", requestId, { status: "accepted" });
+    
+    const me = await restGetDoc("users", user.uid);
+    const myFriends = (me?.friends as string[]) || [];
+    await restUpdateDoc("users", user.uid, { friends: [...myFriends, profile.uid] });
+    
+    const them = await restGetDoc("users", profile.uid);
+    const theirFriends = (them?.friends as string[]) || [];
+    await restUpdateDoc("users", profile.uid, { friends: [...theirFriends, user.uid] });
+    
+    setRelationship("friends");
+    await refreshProfile();
+  };
+
+  const declineRequest = async () => {
+    if (!requestId) return;
+    await restUpdateDoc("friendRequests", requestId, { status: "declined" });
+    setRelationship("none");
+    setRequestId(null);
+  };
+
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !user) return;
+
+    setUploadingImage(true);
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = async () => {
+        const canvas = document.createElement("canvas");
+        const max = 400;
+        let width = img.width;
+        let height = img.height;
+        if (width > height) {
+          if (width > max) { height = height * (max / width); width = max; }
+        } else {
+          if (height > max) { width = width * (max / height); height = max; }
+        }
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        ctx?.drawImage(img, 0, 0, width, height);
+        
+        canvas.toBlob(async (blob) => {
+          if (!blob) { setUploadingImage(false); return; }
+          try {
+            const token = await user.getIdToken();
+            const bucket = import.meta.env.VITE_FIREBASE_STORAGE_BUCKET;
+            const path = `avatars/${user.uid}/profile.jpg`;
+            const encodedPath = encodeURIComponent(path);
+            const res = await fetch(
+              `https://firebasestorage.googleapis.com/v0/b/${bucket}/o?uploadType=media&name=${encodedPath}`,
+              {
+                method: "POST",
+                headers: { "Authorization": `Bearer ${token}`, "Content-Type": "image/jpeg" },
+                body: blob
+              }
+            );
+            if (!res.ok) throw new Error("Upload failed");
+            const url = `https://firebasestorage.googleapis.com/v0/b/${bucket}/o/${encodedPath}?alt=media&t=${Date.now()}`;
+            
+            await restUpdateDoc("users", user.uid, { avatar: url });
+            await refreshProfile();
+            setProfile(p => p ? { ...p, avatar: url } : null);
+          } catch (err) {
+            console.error("Photo upload error:", err);
+            setSaveError("Failed to upload photo");
+          } finally {
+            setUploadingImage(false);
+          }
+        }, "image/jpeg", 0.8);
+      };
+      img.src = ev.target?.result as string;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const removePhoto = async () => {
+    if (!user) return;
+    setUploadingImage(true);
+    try {
+      await restUpdateDoc("users", user.uid, { avatar: "" });
+      await refreshProfile();
+      setProfile(p => p ? { ...p, avatar: "" } : null);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setUploadingImage(false);
     }
   };
 
@@ -206,7 +392,6 @@ export default function Profile() {
           position: "relative", flexShrink: 0,
         }}>
           <div style={{ position: "absolute", inset: 0, backgroundImage: "radial-gradient(ellipse at 30% 50%, rgba(201,168,76,0.15) 0%, transparent 65%)" }} />
-          {/* Back button for other profiles */}
           {!isOwn && (
             <button
               onClick={goBack}
@@ -222,7 +407,19 @@ export default function Profile() {
 
           {/* Avatar + action buttons */}
           <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", marginBottom: 16 }}>
-            <AvatarCircle src={profile.avatar} name={profile.displayName || "?"} size={84} fontSize={32} />
+            <div style={{ position: "relative" }}>
+              <AvatarCircle src={profile.avatar} name={profile.displayName || "?"} size={84} fontSize={32} />
+              {isOwn && (
+                <label style={{
+                  position: "absolute", bottom: -4, right: -4, background: "var(--gold)", color: "#080808",
+                  width: 28, height: 28, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center",
+                  cursor: "pointer", border: "2px solid #080808", opacity: uploadingImage ? 0.5 : 1
+                }}>
+                  {uploadingImage ? "…" : <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" /><circle cx="12" cy="13" r="4" /></svg>}
+                  <input type="file" accept="image/*" hidden onChange={handlePhotoUpload} disabled={uploadingImage} />
+                </label>
+              )}
+            </div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
               {isOwn ? (
                 editing ? (
@@ -240,20 +437,44 @@ export default function Profile() {
                   </button>
                 )
               ) : (
-                <button
-                  className="btn-gold"
-                  style={{ width: "auto", padding: "9px 22px", borderRadius: 10, fontSize: 13, display: "flex", alignItems: "center", gap: 8 }}
-                  onClick={startChat}
-                  disabled={startingChat}
-                >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                    <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
-                  </svg>
-                  {startingChat ? "Opening…" : "Message"}
-                </button>
+                <>
+                  {!profile.isPrivate || relationship === "friends" ? (
+                    <button
+                      className="btn-gold"
+                      style={{ width: "auto", padding: "9px 22px", borderRadius: 10, fontSize: 13, display: "flex", alignItems: "center", gap: 8 }}
+                      onClick={startChat}
+                      disabled={startingChat}
+                    >
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                        <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
+                      </svg>
+                      {startingChat ? "Opening…" : "Message"}
+                    </button>
+                  ) : relationship === "sent" ? (
+                    <button className="btn-ghost" style={{ padding: "9px 20px", borderRadius: 10, fontSize: 13, opacity: 0.7, cursor: "not-allowed" }} disabled>
+                      Request Sent
+                    </button>
+                  ) : relationship === "received" ? (
+                    <>
+                      <button className="btn-ghost" style={{ padding: "9px 16px", borderRadius: 10, fontSize: 13 }} onClick={declineRequest}>Decline</button>
+                      <button className="btn-gold" style={{ width: "auto", padding: "9px 20px", borderRadius: 10, fontSize: 13 }} onClick={acceptRequest}>Accept</button>
+                    </>
+                  ) : (
+                    <button className="btn-gold" style={{ width: "auto", padding: "9px 20px", borderRadius: 10, fontSize: 13 }} onClick={sendRequest}>
+                      Send Request
+                    </button>
+                  )}
+                </>
               )}
             </div>
           </div>
+          {isOwn && profile.avatar && (
+            <div style={{ marginTop: -12, marginBottom: 16 }}>
+              <button onClick={removePhoto} disabled={uploadingImage} style={{ fontSize: 11, color: "#f87171", background: "none", border: "none", cursor: "pointer", opacity: uploadingImage ? 0.5 : 1 }}>
+                Remove photo
+              </button>
+            </div>
+          )}
 
           {saveError && (
             <div style={{ color: "#f87171", fontSize: 12, background: "rgba(248,113,113,0.08)", border: "1px solid rgba(248,113,113,0.2)", borderRadius: 8, padding: "8px 12px", marginBottom: 12 }}>
@@ -272,7 +493,10 @@ export default function Profile() {
                   </span>
                 )}
               </div>
-              <p style={{ fontSize: 14, color: "var(--gold)", marginTop: 4, fontWeight: 500 }}>@{profile.username}</p>
+              <p style={{ fontSize: 14, color: "var(--gold)", marginTop: 4, fontWeight: 500 }}>
+                @{profile.username}
+                {profile.status && <span style={{ marginLeft: 8, color: "var(--text-primary)" }}>{profile.status} {profile.statusText}</span>}
+              </p>
               {profile.bio ? (
                 <p style={{ fontSize: 14, color: "var(--text-secondary)", marginTop: 12, lineHeight: 1.65 }}>{profile.bio}</p>
               ) : isOwn ? (
@@ -333,12 +557,59 @@ export default function Profile() {
               </div>
               <div>
                 <label style={{ fontSize: 11, color: "var(--text-secondary)", letterSpacing: "0.06em", fontWeight: 600, textTransform: "uppercase" }}>Username</label>
-                <div className="input-dark" style={{ marginTop: 6, color: "var(--text-secondary)", display: "flex", alignItems: "center", gap: 6, cursor: "not-allowed", opacity: 0.7 }}>
-                  <span style={{ color: "var(--gold)" }}>@</span>
-                  <span>{profile.username}</span>
-                  <span style={{ marginLeft: "auto", fontSize: 11 }}>Cannot change</span>
+                <div className="relative mt-1">
+                  <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "var(--gold)", fontSize: 14 }}>@</span>
+                  <input
+                    className="input-dark"
+                    style={{ paddingLeft: 28 }}
+                    value={username}
+                    onChange={e => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))}
+                    placeholder="yourhandle"
+                    maxLength={20}
+                  />
                 </div>
               </div>
+              
+              {/* Status Picker */}
+              <div>
+                <label style={{ fontSize: 11, color: "var(--text-secondary)", letterSpacing: "0.06em", fontWeight: 600, textTransform: "uppercase" }}>Status</label>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
+                  {PRESET_STATUSES.map(s => (
+                    <button
+                      key={s.emoji}
+                      onClick={() => { setStatus(s.emoji); if (!statusText || PRESET_STATUSES.some(ps => ps.label === statusText)) setStatusText(s.label); }}
+                      style={{
+                        padding: "6px 10px", borderRadius: 12, fontSize: 13, cursor: "pointer",
+                        background: status === s.emoji ? "rgba(201,168,76,0.2)" : "rgba(255,255,255,0.05)",
+                        border: `1px solid ${status === s.emoji ? "var(--gold)" : "transparent"}`,
+                        color: "var(--text-primary)"
+                      }}
+                    >
+                      {s.emoji} {s.label}
+                    </button>
+                  ))}
+                  <button
+                    onClick={() => { setStatus(""); setStatusText(""); }}
+                    style={{
+                      padding: "6px 10px", borderRadius: 12, fontSize: 13, cursor: "pointer",
+                      background: !status ? "rgba(201,168,76,0.2)" : "rgba(255,255,255,0.05)",
+                      border: `1px solid ${!status ? "var(--gold)" : "transparent"}`,
+                      color: "var(--text-primary)"
+                    }}
+                  >
+                    None
+                  </button>
+                </div>
+                <input
+                  className="input-dark"
+                  style={{ marginTop: 8 }}
+                  value={statusText}
+                  onChange={e => setStatusText(e.target.value)}
+                  placeholder="Custom status text..."
+                  maxLength={60}
+                />
+              </div>
+
               <div>
                 <label style={{ fontSize: 11, color: "var(--text-secondary)", letterSpacing: "0.06em", fontWeight: 600, textTransform: "uppercase" }}>Bio</label>
                 <textarea

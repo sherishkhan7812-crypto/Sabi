@@ -1,6 +1,7 @@
 import { Switch, Route, Router as WouterRouter, Redirect } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
+import { ThemeProvider } from "@/contexts/ThemeContext";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import Login from "@/pages/Login";
 import Register from "@/pages/Register";
@@ -10,6 +11,7 @@ import Chat from "@/pages/Chat";
 import Profile from "@/pages/Profile";
 import Settings from "@/pages/Settings";
 import Saved from "@/pages/Saved";
+import FriendRequests from "@/pages/FriendRequests";
 
 const queryClient = new QueryClient();
 
@@ -69,6 +71,9 @@ function AppRoutes() {
       <Route path="/saved">
         <ProtectedRoute><Saved /></ProtectedRoute>
       </Route>
+      <Route path="/requests">
+        <ProtectedRoute><FriendRequests /></ProtectedRoute>
+      </Route>
       <Route path="/settings">
         <ProtectedRoute><Settings /></ProtectedRoute>
       </Route>
@@ -83,9 +88,11 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-          <AppRoutes />
-        </WouterRouter>
+        <ThemeProvider>
+          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+            <AppRoutes />
+          </WouterRouter>
+        </ThemeProvider>
       </AuthProvider>
     </QueryClientProvider>
   );

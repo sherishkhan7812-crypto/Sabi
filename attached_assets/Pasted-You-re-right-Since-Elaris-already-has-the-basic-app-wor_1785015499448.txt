@@ -1,0 +1,201 @@
+You're right. Since Elaris already has the basic app working, this prompt should focus only on adding and polishing advanced features, not rebuilding the basics.
+Here's a complete prompt you can give Replit AI:
+Elaris Feature Expansion (Do NOT rebuild the app)
+The basic messaging app is already complete and working. Do not redesign or remove existing functionality. Only add the following features while keeping the current UI and architecture. Every feature must be fully functional, integrated with Firebase, bug-free, responsive, and thoroughly tested.
+1. Multi-Account System
+One email can own multiple Elaris accounts.
+Unique username for every account.
+Login using email or username.
+Add Account option.
+Instant account switching.
+Logout selected account only.
+Logout all accounts option.
+Preserve login sessions.
+2. Profile Improvements
+Change username anytime.
+Change profile photo anytime.
+Remove profile photo.
+Compress image before upload.
+Upload progress.
+Everyone sees updated profile photo instantly.
+Username updates everywhere automatically.
+3. Privacy
+Public Account
+Anyone can message.
+Private Account
+Searchable by username.
+Profile visible.
+Cannot chat immediately.
+Show Send Request button.
+Accept/Decline requests.
+Chat unlocks after acceptance.
+4. Friend Request System
+Send Request
+Cancel Request
+Accept
+Decline
+Prevent duplicate requests
+Proper request states
+5. Relationship Status
+Each contact has its own private relationship.
+Examples:
+Friend
+Best Friend
+Family
+Partner
+Close Person
+Fighting
+Break Time
+Work
+Other
+Editable anytime.
+6. Personality Traits
+Each relationship stores two independent lists.
+How I See Them
+Editable. Preset traits. Custom traits.
+How They See Me
+Read only. Updates automatically.
+7. Personal Notes
+Each person writes a note FOR the other person.
+Display:
+My Note For You (Editable)
+Your Note For Me (Read Only)
+Notes remain permanently until changed or deleted.
+Pin both notes at the top of the chat.
+When someone edits their note: Show an elegant in-chat update card.
+Example: ✨ Your note has been updated.
+After opening, the update indicator disappears.
+The updated note remains permanently.
+Do NOT use normal notifications.
+8. Status System
+Preset:
+Online
+Home
+Busy
+Sleeping
+Studying
+Office
+Travelling
+Do Not Disturb
+Custom status support.
+Visible on profile.
+9. Silent Unsend
+Unsend removes the message from both chats.
+No "This message was deleted"
+No notification.
+Message disappears completely.
+10. Optional Disappearing Messages
+Enable per chat.
+Messages delete after 24 hours.
+Default OFF.
+11. Themes
+Whole app themes.
+Include:
+Light
+Dark
+Romantic Theme
+Romantic Theme:
+Soft pink colours
+Romantic wallpaper
+Beautiful bubbles
+Hearts/sparkles animation
+Smooth transitions
+12. Hike-style Fun Chat
+Add expressive chat effects.
+Examples:
+Animated stickers
+Floating emoji effects
+Cute reactions
+New Couple Features
+13. Mood Ring ❤️
+Choose your mood.
+Examples: 😊 Happy 🥰 In Love 😔 Miss You 😴 Sleepy 😡 Angry 🤗 Need Hug
+Mood appears in chat header.
+14. Good Morning / Good Night
+One tap button.
+Shows inside chat:
+🌙 Sabi went to sleep.
+☀️ Sabi is awake.
+15. Hug & Love Actions
+Instead of only reactions.
+Include:
+🤗 Hug
+😘 Kiss
+🫶 Hold Hands
+🌹 Rose
+☕ Coffee Together
+They play beautiful animations.
+16. Daily Couple Question
+Every day ask both users one question.
+Examples: "What made you smile today?"
+"What do you appreciate about me today?"
+Save answers permanently.
+17. Memory Wall
+Automatic timeline.
+Examples:
+First message
+First profile photo
+First voice note
+First shared image
+First anniversary
+Important milestones
+Beautiful timeline view.
+18. Surprise Box
+Create a surprise.
+Can contain:
+Text
+Voice
+Photo
+Song
+Video
+Choose unlock date/time.
+Locked until then.
+19. Treasure Box
+Instead of Starred Messages.
+Save:
+Messages
+Photos
+Voice Notes
+Videos
+Memories
+Organised beautifully.
+20. Love Calendar
+Track:
+Anniversary
+Birthdays
+Important dates
+Planned dates
+Countdown included.
+21. On This Day
+Show memories from previous years.
+Example:
+"One year ago today you sent 243 messages."
+22. Couple Games
+Built into chat.
+Include:
+Truth or Dare
+Never Have I Ever
+Would You Rather
+Couple Quiz
+Guess the Emoji
+23. Music Together
+Share one currently playing song.
+Display at top of chat.
+Partner can play it instantly.
+24. Relationship Capsule ⭐
+Every month both people answer:
+❤️ Favourite memory
+😊 Happiest moment
+📷 One photo
+🎵 One song
+💌 One message to future selves
+Lock automatically.
+Open exactly one year later.
+Final Requirements
+Keep the current Elaris design and existing features.
+Integrate all new features cleanly with the existing app.
+Use Firebase efficiently.
+Add loading states, animations, and proper error handling.
+Test every feature thoroughly (UI, real-time sync, edge cases, account switching, private/public accounts, notes, themes, games, memory features, and messaging).
+Fix every bug found during testing before considering the implementation complete.
+The final result should feel polished, premium, smooth, and emotionally focused, making Elaris a unique relationship app rather than just another messaging app.

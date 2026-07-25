@@ -2,6 +2,8 @@ import { ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePresence } from "@/hooks/usePresence";
+import { useFriendRequestsCount } from "@/hooks/useFriendRequestsCount";
+import { FloatingHearts } from "@/components/FloatingHearts";
 
 interface LayoutSidebarProps {
   children: ReactNode;
@@ -10,6 +12,7 @@ interface LayoutSidebarProps {
 export function LayoutSidebar({ children }: LayoutSidebarProps) {
   const [location] = useLocation();
   const { userProfile } = useAuth();
+  const requestCount = useFriendRequestsCount();
   usePresence();
 
   const navItems = [
@@ -29,6 +32,17 @@ export function LayoutSidebar({ children }: LayoutSidebarProps) {
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
           <circle cx="11" cy="11" r="8" />
           <path d="m21 21-4.35-4.35" />
+        </svg>
+      ),
+    },
+    {
+      to: "/requests",
+      label: "Requests",
+      badge: requestCount > 0 ? requestCount : undefined,
+      icon: (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+          <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9" />
+          <path d="M13.73 21a2 2 0 01-3.46 0" />
         </svg>
       ),
     },
@@ -113,7 +127,14 @@ export function LayoutSidebar({ children }: LayoutSidebarProps) {
               className={`nav-item${isActive(item.to) ? " active" : ""}`}
               style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 2 }}
             >
-              {item.icon}
+              <div style={{ position: "relative" }}>
+                {item.icon}
+                {item.badge && (
+                  <span style={{ position: "absolute", top: -4, right: -4, background: "#ef4444", color: "#fff", fontSize: 10, width: 16, height: 16, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: "bold" }}>
+                    {item.badge}
+                  </span>
+                )}
+              </div>
               <span>{item.label}</span>
             </Link>
           ))}
@@ -153,6 +174,7 @@ export function LayoutSidebar({ children }: LayoutSidebarProps) {
         style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", position: "relative" }}
       >
         <div className="bg-animated" />
+        <FloatingHearts />
         <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", position: "relative", zIndex: 1 }}>
           {children}
         </div>
@@ -181,10 +203,16 @@ export function LayoutSidebar({ children }: LayoutSidebarProps) {
               padding: "6px 0", cursor: "pointer", textDecoration: "none",
               color: isActive(item.to) ? "var(--gold)" : "var(--text-secondary)",
               transition: "color 0.15s",
+              position: "relative"
             }}
           >
-            <div style={{ transform: isActive(item.to) ? "scale(1.1)" : "scale(1)", transition: "transform 0.15s" }}>
+            <div style={{ transform: isActive(item.to) ? "scale(1.1)" : "scale(1)", transition: "transform 0.15s", position: "relative" }}>
               {item.icon}
+              {item.badge && (
+                <span style={{ position: "absolute", top: -4, right: -8, background: "#ef4444", color: "#fff", fontSize: 10, width: 14, height: 14, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: "bold", zIndex: 10 }}>
+                  {item.badge}
+                </span>
+              )}
             </div>
             <span style={{ fontSize: 10, fontWeight: isActive(item.to) ? 600 : 400 }}>{item.label}</span>
           </Link>

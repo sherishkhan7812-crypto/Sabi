@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
-import { restQuery, restDocExists, restSetDoc } from "@/lib/firestoreRest";
+import { restQuery, restDocExists, restSetDoc, restGetDoc } from "@/lib/firestoreRest";
 import { Avatar } from "@/components/Avatar";
 import { LayoutSidebar } from "@/components/Layout";
 
@@ -13,10 +13,11 @@ interface UserResult {
   avatar: string;
   bio: string;
   isPrivate: boolean;
+  reqStatus?: "sent" | "received";
 }
 
 export default function Search() {
-  const { user } = useAuth();
+  const { user, userProfile } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
   const [results, setResults] = useState<UserResult[]>([]);
   const [loading, setLoading] = useState(false);
@@ -37,7 +38,19 @@ export default function Search() {
         ],
         { orderBy: { field: "username", direction: "ASCENDING" }, limit: 20 }
       );
-      setResults(docs.filter(d => d.id !== user?.uid).map(d => ({ ...(d as any), uid: d.id })));
+      
+      const loaded = docs.filter(d => d.id !== user?.uid).map(d => ({ ...(d as any), uid: d.id }));
+      
+      for (const r of loaded) {
+        if (r.isPrivate && !(userProfile?.friends || []).includes(r.uid)) {
+          const req1 = await restGetDoc("friendRequests", `${user?.uid}_${r.uid}`);
+          if (req1 && req1.status === "pending") { r.reqStatus = "sent"; continue; }
+          const req2 = await restGetDoc("friendRequests", `${r.uid}_${user?.uid}`);
+          if (req2 && req2.status === "pending") { r.reqStatus = "received"; continue; }
+        }
+      }
+      
+      setResults(loaded);
     } catch (err) {
       console.error("[Elaris] Search error:", err);
       setResults([]);
@@ -140,23 +153,37 @@ export default function Search() {
                       </div>
                     )}
                   </div>
-                  {/* Message button */}
-                  <button
-                    onClick={() => openChat(u.uid)}
-                    disabled={startingChat === u.uid}
-                    className="btn-gold"
-                    style={{ width: "auto", padding: "8px 14px", borderRadius: 10, fontSize: 12, flexShrink: 0, display: "flex", alignItems: "center", gap: 6 }}
-                    title="Message"
-                  >
-                    {startingChat === u.uid ? (
-                      <div style={{ width: 14, height: 14, border: "2px solid rgba(0,0,0,0.3)", borderTop: "2px solid #080808", borderRadius: "50%", animation: "spin 0.7s linear infinite" }} />
-                    ) : (
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                        <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
-                      </svg>
-                    )}
-                    <span>Message</span>
-                  </button>
+                  {/* Message / Request button */}
+                  {!u.isPrivate || (userProfile?.friends || []).includes(u.uid) ? (
+                    <button
+                      onClick={() => openChat(u.uid)}
+                      disabled={startingChat === u.uid}
+                      className="btn-gold"
+                      style={{ width: "auto", padding: "8px 14px", borderRadius: 10, fontSize: 12, flexShrink: 0, display: "flex", alignItems: "center", gap: 6 }}
+                      title="Message"
+                    >
+                      {startingChat === u.uid ? (
+                        <div style={{ width: 14, height: 14, border: "2px solid rgba(0,0,0,0.3)", borderTop: "2px solid #080808", borderRadius: "50%", animation: "spin 0.7s linear infinite" }} />
+                      ) : (
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                          <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
+                        </svg>
+                      )}
+                      <span>Message</span>
+                    </button>
+                  ) : u.reqStatus === "sent" ? (
+                    <button className="btn-ghost" style={{ width: "auto", padding: "8px 14px", borderRadius: 10, fontSize: 12, flexShrink: 0, opacity: 0.7 }} disabled>
+                      Request Sent
+                    </button>
+                  ) : u.reqStatus === "received" ? (
+                    <button onClick={() => navigate(`/requests`)} className="btn-gold" style={{ width: "auto", padding: "8px 14px", borderRadius: 10, fontSize: 12, flexShrink: 0 }}>
+                      Respond
+                    </button>
+                  ) : (
+                    <button onClick={() => navigate(`/profile/${u.uid}`)} className="btn-gold" style={{ width: "auto", padding: "8px 14px", borderRadius: 10, fontSize: 12, flexShrink: 0 }}>
+                      Send Request
+                    </button>
+                  )}
                 </div>
               ))}
             </div>

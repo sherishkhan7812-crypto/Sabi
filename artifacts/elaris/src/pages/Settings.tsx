@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
+import { useTheme } from "@/contexts/ThemeContext";
 import { LayoutSidebar } from "@/components/Layout";
 import { useLocation } from "wouter";
 
 export default function Settings() {
   const { user, userProfile, logout } = useAuth();
+  const { theme, setTheme } = useTheme();
   const [, navigate] = useLocation();
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -100,6 +102,36 @@ export default function Settings() {
               <div style={{ fontSize: 11, color: "var(--text-secondary)", marginTop: 1 }}>{user?.email}</div>
             </div>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-secondary)" strokeWidth="2"><path d="M9 18l6-6-6-6" /></svg>
+          </div>
+        </div>
+
+        {/* Theme Settings */}
+        <div style={{ padding: "0 16px 8px" }}>
+          <p style={{ fontSize: 11, color: "var(--text-secondary)", letterSpacing: "0.08em", fontWeight: 600, padding: "8px 4px 6px", textTransform: "uppercase" }}>
+            Theme
+          </p>
+          <div className="glass" style={{ borderRadius: 14, overflow: "hidden", display: "flex", padding: 8, gap: 8 }}>
+            {(["dark", "light", "romantic"] as const).map(t => (
+              <button
+                key={t}
+                onClick={() => setTheme(t)}
+                style={{
+                  flex: 1, padding: "12px", borderRadius: 10, border: "1px solid",
+                  borderColor: theme === t ? "var(--gold)" : "transparent",
+                  background: theme === t ? "rgba(201,168,76,0.1)" : "transparent",
+                  color: theme === t ? "var(--gold)" : "var(--text-primary)",
+                  cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 6,
+                  transition: "all 0.2s"
+                }}
+              >
+                <div style={{
+                  width: 24, height: 24, borderRadius: "50%",
+                  background: t === "dark" ? "#080808" : t === "light" ? "#f5f0e8" : "linear-gradient(135deg, #ff8fb4, #e0608a)",
+                  border: `2px solid ${t === "light" ? "#ccc" : "#333"}`,
+                }} />
+                <span style={{ fontSize: 12, fontWeight: 500, textTransform: "capitalize" }}>{t}</span>
+              </button>
+            ))}
           </div>
         </div>
 

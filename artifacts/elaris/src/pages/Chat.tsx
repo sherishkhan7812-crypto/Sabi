@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useLocation } from "wouter";
-import { collection, query, orderBy, onSnapshot } from "firebase/firestore";
+import { collection, query, orderBy, onSnapshot, doc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import {
   restGetDoc, restUpdateDoc, restAddDoc, restDeleteDoc, restSetDoc
@@ -22,9 +22,14 @@ interface Message {
   replyText?: string;
   reactions?: Record<string, string[]>;
   pinned?: boolean;
+  type?: string;
+  action?: string;
+  game?: string;
+  prompt?: string;
 }
 
 const REACTIONS = ["❤️", "👍", "😂", "😮", "🔥", "👏"];
+const MOODS = ["😊", "🥰", "😔", "😴", "😡", "🤗", "🥺", "🎉"];
 
 function formatTime(ts: any): string {
   if (!ts) return "";
@@ -60,8 +65,10 @@ export default function Chat() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [text, setText] = useState("");
   const [other, setOther] = useState<any>(null);
+  const [chatMeta, setChatMeta] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [editingMsg, setEditingMsg] = useState<Message | null>(null);
   const [editText, setEditText] = useState("");
@@ -71,6 +78,20 @@ export default function Chat() {
   const [searchQuery, setSearchQuery] = useState("");
   const [pinnedMsg, setPinnedMsg] = useState<Message | null>(null);
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
+  
+  // New menus and panels
+  const [showMoodMenu, setShowMoodMenu] = useState(false);
+  const [showNotes, setShowNotes] = useState(false);
+  const [showPlusMenu, setShowPlusMenu] = useState(false);
+  const [showLoveMenu, setShowLoveMenu] = useState(false);
+  const [showGamesMenu, setShowGamesMenu] = useState(false);
+
+  // Notes state
+  const [myNote, setMyNote] = useState("");
+  const [theirNote, setTheirNote] = useState("");
+  const [savingNote, setSavingNote] = useState(false);
+  const noteRenderedRef = useRef(false);
+
   const [, navigate] = useLocation();
   const otherUnreadRef = useRef(0);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -79,29 +100,29 @@ export default function Chat() {
   const { isOnline, lastSeen } = useUserPresence(other?.uid);
   const { otherIsTyping, setTyping, clearTyping } = useTypingIndicator(chatId, user?.uid, other?.uid);
 
-  // Load chat metadata + other user's profile
+  // Real-time listener for chat metadata + other profile fetch
   useEffect(() => {
     if (!chatId || !user) return;
-    restGetDoc("chats", chatId).then(chatData => {
-      if (!chatData) return;
-      const members = chatData.members as string[];
+    const unsub = onSnapshot(doc(db, "chats", chatId), async snap => {
+      if (!snap.exists()) return;
+      const data = snap.data();
+      setChatMeta(data);
+      
+      const members = data.members as string[];
       const otherUid = members.find(m => m !== user.uid);
-      if (!otherUid) return;
-      // Track other user's current unread for incrementing when we send
-      otherUnreadRef.current = (chatData[`unread_${otherUid}`] as number) || 0;
-      return restGetDoc("users", otherUid).then(userData => {
+      if (otherUid && !other) {
+        const userData = await restGetDoc("users", otherUid).catch(() => null);
         if (userData) setOther({ uid: otherUid, ...userData });
-      });
-    }).catch(err => console.error("[Elaris] Load chat error:", err));
-  }, [chatId, user]);
+      }
+      otherUnreadRef.current = (data[`unread_${otherUid}`] as number) || 0;
+    });
+    return unsub;
+  }, [chatId, user, other]);
 
-  // Real-time messages listener (SDK onSnapshot works fine)
+  // Real-time messages listener
   useEffect(() => {
     if (!chatId || !user) return;
-    const q = query(
-      collection(db, "chats", chatId, "messages"),
-      orderBy("createdAt", "asc")
-    );
+    const q = query(collection(db, "chats", chatId, "messages"), orderBy("createdAt", "asc"));
     const unsub = onSnapshot(q, snap => {
       const msgs: Message[] = snap.docs.map(d => ({ id: d.id, ...d.data() } as Message));
       setMessages(msgs);
@@ -110,42 +131,64 @@ export default function Chat() {
       setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 60);
     }, () => setLoading(false));
 
-    // Clear our own unread on open
     restUpdateDoc("chats", chatId, { [`unread_${user.uid}`]: 0 }).catch(() => {});
-
     return unsub;
   }, [chatId, user]);
 
-  const sendMessage = async () => {
-    if (!text.trim() || !user || !chatId || sending) return;
-    const trimmed = text.trim();
+  // Real-time notes listeners
+  useEffect(() => {
+    if (!chatId || !user || !other?.uid) return;
+    
+    const myNoteId = `${user.uid}_for_${other.uid}`;
+    const theirNoteId = `${other.uid}_for_${user.uid}`;
+    
+    const unsubMy = onSnapshot(doc(db, `chats/${chatId}/notes`, myNoteId), snap => {
+      if (snap.exists()) setMyNote(snap.data().text || "");
+    });
+    const unsubTheir = onSnapshot(doc(db, `chats/${chatId}/notes`, theirNoteId), snap => {
+      if (snap.exists()) setTheirNote(snap.data().text || "");
+    });
+    return () => { unsubMy(); unsubTheir(); };
+  }, [chatId, user, other?.uid]);
+
+  const sendRawMessage = async (msgData: Record<string, unknown>) => {
+    if (!user || !chatId) return;
     const now = new Date().toISOString();
-    setSending(true);
-    setText("");
-    setReplyTo(null);
-    clearTyping();
     try {
-      const msgData: Record<string, unknown> = {
-        text: trimmed,
+      await restAddDoc(`chats/${chatId}/messages`, {
+        ...msgData,
         senderId: user.uid,
         createdAt: now,
         edited: false,
-      };
-      if (replyTo) {
-        msgData.replyTo = replyTo.id;
-        msgData.replyText = replyTo.text.slice(0, 80);
-      }
-      await restAddDoc(`chats/${chatId}/messages`, msgData);
+      });
       const newUnread = otherUnreadRef.current + 1;
       otherUnreadRef.current = newUnread;
+      
+      const snippet = typeof msgData.text === "string" ? msgData.text.slice(0, 50) : "Attachment";
       await restUpdateDoc("chats", chatId, {
-        lastMessage: trimmed,
+        lastMessage: snippet,
         lastAt: now,
         ...(other?.uid ? { [`unread_${other.uid}`]: newUnread } : {}),
       });
     } catch (err) {
       console.error("[Elaris] sendMessage error:", err);
-      setText(trimmed); // restore on error
+    }
+  };
+
+  const sendMessage = async () => {
+    if (!text.trim() || !user || !chatId || sending) return;
+    const trimmed = text.trim();
+    setSending(true);
+    setText("");
+    setReplyTo(null);
+    clearTyping();
+    try {
+      const msgData: any = { text: trimmed };
+      if (replyTo) {
+        msgData.replyTo = replyTo.id;
+        msgData.replyText = replyTo.text.slice(0, 80);
+      }
+      await sendRawMessage(msgData);
     } finally {
       setSending(false);
       inputRef.current?.focus();
@@ -217,7 +260,7 @@ export default function Chat() {
     }
   };
 
-  const saveMessage = async (msg: Message) => {
+  const saveSavedMessage = async (msg: Message) => {
     if (!user || !chatId) return;
     setActiveMenu(null);
     try {
@@ -240,6 +283,48 @@ export default function Chat() {
     inputRef.current?.focus();
   }, []);
 
+  const setMood = async (mood: string) => {
+    if (!chatId || !user) return;
+    try {
+      await restUpdateDoc("chats", chatId, { [`mood_${user.uid}`]: mood });
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const saveNote = async () => {
+    if (!chatId || !user || !other?.uid) return;
+    setSavingNote(true);
+    try {
+      const noteId = `${user.uid}_for_${other.uid}`;
+      await restSetDoc(`chats/${chatId}/notes`, noteId, {
+        text: myNote.trim(),
+        writerUid: user.uid,
+        forUid: other.uid,
+        updatedAt: new Date().toISOString()
+      });
+      if (!noteRenderedRef.current) {
+        await sendRawMessage({ type: "noteUpdate", text: "✨ Note updated" });
+        noteRenderedRef.current = true;
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setSavingNote(false);
+    }
+  };
+
+  // Special Actions
+  const sendSpecial = async (type: string, text: string, extra: any = {}) => {
+    setShowPlusMenu(false);
+    setShowLoveMenu(false);
+    setShowGamesMenu(false);
+    await sendRawMessage({ type, text, ...extra });
+  };
+
+  const TRUTH_PROMPTS = ["What is your biggest fear?", "What is a secret you've never told anyone?", "What is the most embarrassing thing you've ever done?"];
+  const DARE_PROMPTS = ["Send a voice note singing a song", "Send a funny selfie right now", "Do 10 pushups and send a video"];
+
   const filtered = showSearch && searchQuery
     ? messages.filter(m => m.text.toLowerCase().includes(searchQuery.toLowerCase()))
     : messages;
@@ -260,11 +345,17 @@ export default function Chat() {
             onClick={() => navigate("/")}
             style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-secondary)", padding: 4, display: "flex", borderRadius: 8 }}
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M19 12H5M12 5l-7 7 7 7" />
-            </svg>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 12H5M12 5l-7 7 7 7" /></svg>
           </button>
-          {other && <Avatar src={other.avatar} name={other.displayName} size={36} />}
+          
+          {/* Their Mood & Avatar */}
+          <div style={{ position: "relative" }}>
+            {chatMeta && chatMeta[`mood_${other?.uid}`] && (
+              <span style={{ position: "absolute", top: -6, right: -6, fontSize: 16, zIndex: 10 }}>{chatMeta[`mood_${other?.uid}`]}</span>
+            )}
+            {other && <Avatar src={other.avatar} name={other.displayName} size={36} />}
+          </div>
+
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontWeight: 600, fontSize: 15, color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
               {other?.displayName || "…"}
@@ -274,27 +365,51 @@ export default function Chat() {
                 <TypingDots /> <span>typing…</span>
               </span>
             ) : (
-              <OnlineBadge isOnline={isOnline} lastSeen={lastSeen} />
+              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <OnlineBadge isOnline={isOnline} lastSeen={lastSeen} />
+                {other?.status && (
+                  <span style={{ fontSize: 11, color: "var(--text-secondary)", borderLeft: "1px solid var(--border-subtle)", paddingLeft: 6, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {other.status} {other.statusText}
+                  </span>
+                )}
+              </div>
             )}
           </div>
-          <button
-            onClick={() => { setShowSearch(s => !s); setSearchQuery(""); }}
-            style={{ background: "none", border: "none", cursor: "pointer", padding: 6, borderRadius: 8, color: showSearch ? "var(--gold)" : "var(--text-secondary)" }}
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
-            </svg>
-          </button>
-          {other && (
+
+          {/* Action Icons */}
+          <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
             <button
-              onClick={() => navigate(`/profile/${other.uid}`)}
-              style={{ background: "none", border: "none", cursor: "pointer", padding: 6, borderRadius: 8, color: "var(--text-secondary)" }}
+              onClick={() => { setShowSearch(s => !s); setSearchQuery(""); setShowNotes(false); }}
+              style={{ background: "none", border: "none", cursor: "pointer", padding: 6, borderRadius: 8, color: showSearch ? "var(--gold)" : "var(--text-secondary)" }}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" /></svg>
+            </button>
+            <button
+              onClick={() => { setShowNotes(s => !s); setShowSearch(false); noteRenderedRef.current = false; }}
+              style={{ background: "none", border: "none", cursor: "pointer", padding: 6, borderRadius: 8, color: showNotes ? "var(--gold)" : "var(--text-secondary)" }}
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" /><circle cx="12" cy="7" r="4" />
+                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
               </svg>
             </button>
-          )}
+            <div style={{ position: "relative" }}>
+              <button
+                onClick={() => setShowMoodMenu(!showMoodMenu)}
+                style={{ background: "none", border: "none", cursor: "pointer", padding: 6, fontSize: 18, filter: "grayscale(0.2)" }}
+                title="Your mood"
+              >
+                {chatMeta?.[`mood_${user?.uid}`] || "🤍"}
+              </button>
+              {showMoodMenu && (
+                <div style={{ position: "absolute", top: "100%", right: 0, background: "rgba(12,12,12,0.97)", border: "1px solid var(--border-gold)", borderRadius: 12, padding: "8px", display: "flex", gap: 6, zIndex: 50, marginTop: 8, boxShadow: "0 4px 24px rgba(0,0,0,0.4)" }}>
+                  {MOODS.map(m => (
+                    <button key={m} onClick={() => { setMood(m); setShowMoodMenu(false); }} style={{ background: "none", border: "none", fontSize: 20, cursor: "pointer", padding: 4, transition: "transform 0.1s" }} onMouseEnter={e => (e.currentTarget.style.transform = "scale(1.2)")} onMouseLeave={e => (e.currentTarget.style.transform = "scale(1)")}>{m}</button>
+                  ))}
+                  <button onClick={() => { setMood(""); setShowMoodMenu(false); }} style={{ background: "none", border: "none", fontSize: 12, cursor: "pointer", padding: 4, color: "var(--text-secondary)" }}>✕</button>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
 
         {/* Search bar */}
@@ -308,16 +423,42 @@ export default function Chat() {
               autoFocus
               style={{ padding: "8px 14px", fontSize: 13 }}
             />
-            {showSearch && searchQuery && (
-              <p style={{ fontSize: 11, color: "var(--text-secondary)", marginTop: 4 }}>
-                {filtered.length} result{filtered.length !== 1 ? "s" : ""}
-              </p>
-            )}
+          </div>
+        )}
+
+        {/* Notes Panel */}
+        {showNotes && (
+          <div style={{ padding: "16px", borderBottom: "1px solid var(--border-gold)", background: "rgba(201,168,76,0.04)", flexShrink: 0 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 12 }}>
+              <h3 style={{ fontSize: 14, color: "var(--gold)", fontWeight: 600 }}>Personal Notes</h3>
+              <button onClick={() => setShowNotes(false)} style={{ background: "none", border: "none", color: "var(--text-secondary)", cursor: "pointer" }}>✕</button>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+              <div>
+                <label style={{ fontSize: 11, color: "var(--text-secondary)", textTransform: "uppercase", fontWeight: 600 }}>My Note for {other?.displayName}</label>
+                <textarea
+                  className="input-dark"
+                  style={{ marginTop: 6, resize: "vertical", minHeight: 80, fontSize: 13 }}
+                  value={myNote}
+                  onChange={e => setMyNote(e.target.value)}
+                  placeholder="Write a private note..."
+                />
+                <button onClick={saveNote} disabled={savingNote} className="btn-gold" style={{ marginTop: 8, padding: "6px 12px", fontSize: 12 }}>
+                  {savingNote ? "Saving..." : "Save Note"}
+                </button>
+              </div>
+              <div>
+                <label style={{ fontSize: 11, color: "var(--text-secondary)", textTransform: "uppercase", fontWeight: 600 }}>{other?.displayName}'s Note</label>
+                <div className="glass" style={{ marginTop: 6, minHeight: 80, padding: 12, fontSize: 13, borderRadius: 12, color: "var(--text-secondary)", whiteSpace: "pre-wrap" }}>
+                  {theirNote || "No note written yet."}
+                </div>
+              </div>
+            </div>
           </div>
         )}
 
         {/* Pinned message */}
-        {pinnedMsg && !showSearch && (
+        {pinnedMsg && !showSearch && !showNotes && (
           <div style={{
             padding: "8px 16px", borderBottom: "1px solid rgba(201,168,76,0.12)",
             background: "rgba(201,168,76,0.04)", flexShrink: 0,
@@ -335,12 +476,11 @@ export default function Chat() {
         {/* Messages list */}
         <div
           style={{ flex: 1, overflowY: "auto", padding: "16px 14px", overscrollBehavior: "contain" }}
-          onClick={() => { setActiveMenu(null); setShowReactionPicker(null); }}
+          onClick={() => { setActiveMenu(null); setShowReactionPicker(null); setShowPlusMenu(false); setShowLoveMenu(false); setShowGamesMenu(false); }}
         >
           {loading ? (
             <div style={{ display: "flex", justifyContent: "center", marginTop: 32 }}>
               <div style={{ width: 24, height: 24, border: "2px solid rgba(201,168,76,0.15)", borderTop: "2px solid #c9a84c", borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
-              <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
             </div>
           ) : filtered.length === 0 ? (
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", paddingTop: 60, color: "var(--text-secondary)" }}>
@@ -359,13 +499,79 @@ export default function Chat() {
                 const prevMsg = filtered[idx - 1];
                 const showSender = !prevMsg || prevMsg.senderId !== msg.senderId;
 
+                // Special Rendering for Custom Types
+                if (msg.type === "noteUpdate") {
+                  return (
+                    <div key={msg.id} style={{ display: "flex", justifyContent: "center", margin: "16px 0" }}>
+                      <div className="glass-gold" style={{ padding: "10px 16px", borderRadius: 20, fontSize: 13, color: "var(--gold)", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }} onClick={() => setShowNotes(true)}>
+                        ✨ Your note has been updated. <span style={{ opacity: 0.7 }}>View Note →</span>
+                      </div>
+                    </div>
+                  );
+                }
+                
+                if (msg.type === "morning" || msg.type === "night") {
+                  return (
+                    <div key={msg.id} style={{ display: "flex", justifyContent: "center", margin: "16px 0" }}>
+                      <div style={{ padding: "16px 24px", borderRadius: 24, fontSize: 14, textAlign: "center", background: msg.type === "morning" ? "linear-gradient(135deg, rgba(250,214,165,0.1), rgba(201,168,76,0.05))" : "linear-gradient(135deg, rgba(160,120,48,0.1), rgba(8,8,8,0.4))", border: `1px solid ${msg.type === "morning" ? "rgba(250,214,165,0.2)" : "rgba(201,168,76,0.1)"}`, color: "var(--text-primary)" }}>
+                        <div style={{ fontSize: 32, marginBottom: 8 }}>{msg.type === "morning" ? "☀️" : "🌙"}</div>
+                        {msg.text}
+                      </div>
+                    </div>
+                  );
+                }
+
+                if (msg.type === "loveAction") {
+                  return (
+                    <div key={msg.id} style={{ display: "flex", justifyContent: "center", margin: "16px 0" }}>
+                      <div className="glass" style={{ padding: "16px 24px", borderRadius: 24, fontSize: 14, textAlign: "center", borderColor: "var(--border-gold)", color: "var(--text-primary)" }}>
+                        <div style={{ fontSize: 36, marginBottom: 8, animation: "pulseBig 2s infinite ease-in-out" }}>
+                          {msg.action === "hug" ? "🤗" : msg.action === "kiss" ? "😘" : msg.action === "hands" ? "🫶" : msg.action === "rose" ? "🌹" : "☕"}
+                        </div>
+                        {msg.text}
+                      </div>
+                    </div>
+                  );
+                }
+
+                if (msg.type === "game") {
+                  return (
+                    <div key={msg.id} style={{ display: "flex", justifyContent: "center", margin: "16px 0", width: "100%" }}>
+                      <div className="glass-gold" style={{ padding: "20px", borderRadius: 20, width: "100%", maxWidth: 300, textAlign: "center" }}>
+                        <div style={{ fontSize: 12, color: "var(--gold)", textTransform: "uppercase", fontWeight: 600, letterSpacing: "0.05em", marginBottom: 12 }}>
+                          {msg.game?.replace(/_/g, " ")}
+                        </div>
+                        <div style={{ fontSize: 16, color: "var(--text-primary)", fontWeight: 500, marginBottom: 16 }}>{msg.prompt || msg.text}</div>
+                        {msg.game === "truth_or_dare" && (
+                          <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
+                            <button className="btn-ghost" style={{ padding: "6px 16px", borderRadius: 12 }} onClick={() => sendSpecial("game", `Truth: ${TRUTH_PROMPTS[Math.floor(Math.random()*TRUTH_PROMPTS.length)]}`, { game: "truth_or_dare" })}>Truth</button>
+                            <button className="btn-gold" style={{ padding: "6px 16px", borderRadius: 12, width: "auto" }} onClick={() => sendSpecial("game", `Dare: ${DARE_PROMPTS[Math.floor(Math.random()*DARE_PROMPTS.length)]}`, { game: "truth_or_dare" })}>Dare</button>
+                          </div>
+                        )}
+                        {msg.game === "would_you_rather" && (
+                          <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
+                            <button className="btn-ghost" style={{ padding: "6px 16px", borderRadius: 12 }} onClick={() => toggleReaction(msg.id, "A")}>A ({reactions["A"]?.length || 0})</button>
+                            <button className="btn-ghost" style={{ padding: "6px 16px", borderRadius: 12 }} onClick={() => toggleReaction(msg.id, "B")}>B ({reactions["B"]?.length || 0})</button>
+                          </div>
+                        )}
+                        {msg.game === "never_have_i_ever" && (
+                          <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
+                            <button className="btn-ghost" style={{ padding: "6px 16px", borderRadius: 12 }} onClick={() => toggleReaction(msg.id, "🙋")}>I Have ({reactions["🙋"]?.length || 0})</button>
+                            <button className="btn-ghost" style={{ padding: "6px 16px", borderRadius: 12 }} onClick={() => toggleReaction(msg.id, "🙅")}>Never ({reactions["🙅"]?.length || 0})</button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                }
+
+                // Standard message
                 return (
                   <div
                     key={msg.id}
                     style={{ display: "flex", flexDirection: "column", alignItems: isMine ? "flex-end" : "flex-start", marginTop: showSender && idx > 0 ? 8 : 0 }}
                     className="fade-in"
                   >
-                    {/* Reply quote */}
                     {msg.replyText && (
                       <div style={{
                         fontSize: 11, color: "var(--text-secondary)",
@@ -378,29 +584,22 @@ export default function Chat() {
                       </div>
                     )}
 
-                    {/* Bubble row */}
                     <div style={{ display: "flex", alignItems: "flex-end", gap: 6, maxWidth: "78%" }}>
                       {!isMine && showSender && (
                         <Avatar src={other?.avatar} name={other?.displayName || "?"} size={26} />
                       )}
                       {!isMine && !showSender && <div style={{ width: 26 }} />}
 
-                      {/* My messages: action btn on left */}
                       {isMine && (
                         <button
                           onClick={e => { e.stopPropagation(); setActiveMenu(activeMenu === msg.id ? null : msg.id); setShowReactionPicker(null); }}
                           style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-secondary)", padding: "4px 2px", opacity: activeMenu === msg.id ? 1 : 0.4, flexShrink: 0 }}
                         >
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                            <circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" />
-                          </svg>
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg>
                         </button>
                       )}
 
-                      <div
-                        className={isMine ? "bubble-sent" : "bubble-recv"}
-                        style={{ position: "relative" }}
-                      >
+                      <div className={isMine ? "bubble-sent" : "bubble-recv"} style={{ position: "relative" }}>
                         {msg.pinned && (
                           <span style={{ fontSize: 9, marginBottom: 2, display: "block", opacity: 0.6 }}>📌</span>
                         )}
@@ -416,20 +615,17 @@ export default function Chat() {
                         </div>
                       </div>
 
-                      {/* Their messages: action btn on right */}
                       {!isMine && (
                         <button
                           onClick={e => { e.stopPropagation(); setActiveMenu(activeMenu === msg.id ? null : msg.id); setShowReactionPicker(null); }}
                           style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-secondary)", padding: "4px 2px", opacity: activeMenu === msg.id ? 1 : 0.4, flexShrink: 0 }}
                         >
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                            <circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" />
-                          </svg>
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg>
                         </button>
                       )}
                     </div>
 
-                    {/* Reaction bubbles */}
+                    {/* Reactions */}
                     {Object.entries(reactions).some(([, uids]) => uids.length > 0) && (
                       <div style={{ display: "flex", gap: 4, marginTop: 3, flexWrap: "wrap" }}>
                         {Object.entries(reactions)
@@ -451,74 +647,34 @@ export default function Chat() {
                       </div>
                     )}
 
-                    {/* Save feedback */}
                     {saveFeedback === msg.id && (
                       <p style={{ fontSize: 10, color: "var(--gold)", marginTop: 2 }}>Saved ✓</p>
                     )}
 
-                    {/* Context action menu */}
+                    {/* Context Menu */}
                     {activeMenu === msg.id && (
                       <div
                         style={{
                           display: "flex", gap: 6, marginTop: 6, padding: "6px 8px",
                           background: "rgba(12,12,12,0.97)", border: "1px solid var(--border-gold)",
-                          borderRadius: 12, flexWrap: "wrap",
+                          borderRadius: 12, flexWrap: "wrap", zIndex: 10
                         }}
                         onClick={e => e.stopPropagation()}
                       >
                         <ActionChip icon="↩" label="Reply" onClick={() => startReply(msg)} />
-                        <ActionChip
-                          icon={
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                              <line x1="12" y1="17" x2="12" y2="22" /><path d="M5 17H19V13L17 11V6H7V11L5 13V17Z" />
-                            </svg>
-                          }
-                          label={msg.pinned ? "Unpin" : "Pin"}
-                          onClick={() => pinMessage(msg)}
-                        />
-                        <ActionChip
-                          icon={
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                              <path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z" />
-                            </svg>
-                          }
-                          label="Save"
-                          onClick={() => saveMessage(msg)}
-                        />
-                        <ActionChip
-                          icon="😊"
-                          label="React"
-                          onClick={() => { setShowReactionPicker(showReactionPicker === msg.id ? null : msg.id); setActiveMenu(null); }}
-                        />
+                        <ActionChip icon={<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="17" x2="12" y2="22" /><path d="M5 17H19V13L17 11V6H7V11L5 13V17Z" /></svg>} label={msg.pinned ? "Unpin" : "Pin"} onClick={() => pinMessage(msg)} />
+                        <ActionChip icon={<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z" /></svg>} label="Save" onClick={() => saveSavedMessage(msg)} />
+                        <ActionChip icon="😊" label="React" onClick={() => { setShowReactionPicker(showReactionPicker === msg.id ? null : msg.id); setActiveMenu(null); }} />
                         {isMine && (
-                          <ActionChip
-                            icon={
-                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
-                                <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
-                              </svg>
-                            }
-                            label="Edit"
-                            onClick={() => { setEditingMsg(msg); setEditText(msg.text); setActiveMenu(null); }}
-                          />
+                          <ActionChip icon={<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>} label="Edit" onClick={() => { setEditingMsg(msg); setEditText(msg.text); setActiveMenu(null); }} />
                         )}
                         {isMine && (
-                          <ActionChip
-                            icon={
-                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#f87171" strokeWidth="2">
-                                <polyline points="3 6 5 6 21 6" />
-                                <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" />
-                              </svg>
-                            }
-                            label="Delete"
-                            labelStyle={{ color: "#f87171" }}
-                            onClick={() => deleteMessage(msg.id)}
-                          />
+                          <ActionChip icon={<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#f87171" strokeWidth="2"><polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" /></svg>} label="Unsend" labelStyle={{ color: "#f87171" }} onClick={() => deleteMessage(msg.id)} />
                         )}
                       </div>
                     )}
 
-                    {/* Reaction picker */}
+                    {/* Reaction Picker */}
                     {showReactionPicker === msg.id && (
                       <div
                         style={{
@@ -545,7 +701,6 @@ export default function Chat() {
                 );
               })}
 
-              {/* Typing indicator */}
               {otherIsTyping && (
                 <div style={{ display: "flex", alignItems: "flex-end", gap: 8, marginTop: 4 }} className="fade-in">
                   <div className="bubble-recv" style={{ display: "flex", alignItems: "center", gap: 4, padding: "10px 16px" }}>
@@ -562,10 +717,7 @@ export default function Chat() {
         {editingMsg && (
           <div style={{ padding: "10px 14px", background: "rgba(201,168,76,0.06)", borderTop: "1px solid var(--border-gold)", flexShrink: 0 }}>
             <div style={{ fontSize: 11, color: "var(--gold)", marginBottom: 6, display: "flex", alignItems: "center", gap: 6 }}>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
-                <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
-              </svg>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>
               Editing message
             </div>
             <div style={{ display: "flex", gap: 8 }}>
@@ -577,12 +729,8 @@ export default function Chat() {
                 onKeyDown={e => { if (e.key === "Enter") saveEdit(); if (e.key === "Escape") { setEditingMsg(null); } }}
                 autoFocus
               />
-              <button className="btn-gold" style={{ width: "auto", padding: "9px 18px", borderRadius: 10, fontSize: 13 }} onClick={saveEdit}>
-                Save
-              </button>
-              <button className="btn-ghost" style={{ padding: "9px 12px", borderRadius: 10, fontSize: 13 }} onClick={() => { setEditingMsg(null); }}>
-                ✕
-              </button>
+              <button className="btn-gold" style={{ width: "auto", padding: "9px 18px", borderRadius: 10, fontSize: 13 }} onClick={saveEdit}>Save</button>
+              <button className="btn-ghost" style={{ padding: "9px 12px", borderRadius: 10, fontSize: 13 }} onClick={() => { setEditingMsg(null); }}>✕</button>
             </div>
           </div>
         )}
@@ -613,8 +761,71 @@ export default function Chat() {
         <div style={{
           padding: "10px 14px", borderTop: "1px solid var(--border-subtle)",
           display: "flex", gap: 10, alignItems: "center", flexShrink: 0,
-          background: "rgba(8,8,8,0.92)", backdropFilter: "blur(16px)",
+          background: "rgba(8,8,8,0.92)", backdropFilter: "blur(16px)", position: "relative"
         }}>
+          {/* Plus Menu Button */}
+          <div style={{ position: "relative" }}>
+            <button
+              onClick={() => setShowPlusMenu(!showPlusMenu)}
+              style={{ background: "none", border: "none", cursor: "pointer", padding: 6, borderRadius: 8, color: showPlusMenu ? "var(--gold)" : "var(--text-secondary)", flexShrink: 0 }}
+            >
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+            </button>
+            {showPlusMenu && (
+              <div style={{ position: "absolute", bottom: "100%", left: 0, marginBottom: 12, background: "rgba(12,12,12,0.97)", border: "1px solid var(--border-gold)", borderRadius: 16, padding: "8px", display: "flex", flexDirection: "column", gap: 4, zIndex: 100, minWidth: 200, boxShadow: "0 8px 32px rgba(0,0,0,0.5)" }}>
+                <button onClick={() => sendSpecial("morning", `☀️ ${userProfile?.displayName} wishes you a wonderful morning!`)} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", background: "none", border: "none", cursor: "pointer", color: "var(--text-primary)", fontSize: 14, textAlign: "left", borderRadius: 8 }} onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.05)"} onMouseLeave={e => e.currentTarget.style.background = "none"}>
+                  <span style={{ fontSize: 18 }}>☀️</span> Good Morning
+                </button>
+                <button onClick={() => sendSpecial("night", `🌙 ${userProfile?.displayName} is going to sleep. Good night! 💕`)} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", background: "none", border: "none", cursor: "pointer", color: "var(--text-primary)", fontSize: 14, textAlign: "left", borderRadius: 8 }} onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.05)"} onMouseLeave={e => e.currentTarget.style.background = "none"}>
+                  <span style={{ fontSize: 18 }}>🌙</span> Good Night
+                </button>
+                <div style={{ height: 1, background: "var(--border-subtle)", margin: "4px 0" }} />
+                <button onClick={() => { setShowPlusMenu(false); setShowLoveMenu(true); }} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 12px", background: "none", border: "none", cursor: "pointer", color: "var(--text-primary)", fontSize: 14, textAlign: "left", borderRadius: 8 }} onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.05)"} onMouseLeave={e => e.currentTarget.style.background = "none"}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}><span style={{ fontSize: 18 }}>❤️</span> Send Love</div>
+                  <span style={{ fontSize: 12, opacity: 0.5 }}>▶</span>
+                </button>
+                <button onClick={() => { setShowPlusMenu(false); setShowGamesMenu(true); }} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 12px", background: "none", border: "none", cursor: "pointer", color: "var(--text-primary)", fontSize: 14, textAlign: "left", borderRadius: 8 }} onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.05)"} onMouseLeave={e => e.currentTarget.style.background = "none"}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}><span style={{ fontSize: 18 }}>🎲</span> Games</div>
+                  <span style={{ fontSize: 12, opacity: 0.5 }}>▶</span>
+                </button>
+              </div>
+            )}
+            {/* Love Menu Sub-popover */}
+            {showLoveMenu && (
+              <div style={{ position: "absolute", bottom: "100%", left: 0, marginBottom: 12, background: "rgba(12,12,12,0.97)", border: "1px solid var(--border-gold)", borderRadius: 16, padding: "8px", display: "flex", flexDirection: "column", gap: 4, zIndex: 100, minWidth: 220, boxShadow: "0 8px 32px rgba(0,0,0,0.5)" }}>
+                <button onClick={() => setShowLoveMenu(false)} style={{ fontSize: 11, color: "var(--text-secondary)", textAlign: "left", padding: "4px 12px", background: "none", border: "none", cursor: "pointer", marginBottom: 4 }}>← Back</button>
+                {[
+                  { id: "hug", emoji: "🤗", text: "Hug", msg: `🤗 ${userProfile?.displayName} sent you a warm hug!` },
+                  { id: "kiss", emoji: "😘", text: "Kiss", msg: `😘 ${userProfile?.displayName} blew you a kiss!` },
+                  { id: "hands", emoji: "🫶", text: "Hold Hands", msg: `🫶 ${userProfile?.displayName} wants to hold your hand!` },
+                  { id: "rose", emoji: "🌹", text: "Send a Rose", msg: `🌹 ${userProfile?.displayName} sent you a rose!` },
+                  { id: "coffee", emoji: "☕", text: "Coffee Together", msg: `☕ ${userProfile?.displayName} wants to share a coffee with you!` },
+                ].map(action => (
+                  <button key={action.id} onClick={() => sendSpecial("loveAction", action.msg, { action: action.id })} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", background: "none", border: "none", cursor: "pointer", color: "var(--text-primary)", fontSize: 14, textAlign: "left", borderRadius: 8 }} onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.05)"} onMouseLeave={e => e.currentTarget.style.background = "none"}>
+                    <span style={{ fontSize: 18 }}>{action.emoji}</span> {action.text}
+                  </button>
+                ))}
+              </div>
+            )}
+            {/* Games Menu Sub-popover */}
+            {showGamesMenu && (
+              <div style={{ position: "absolute", bottom: "100%", left: 0, marginBottom: 12, background: "rgba(12,12,12,0.97)", border: "1px solid var(--border-gold)", borderRadius: 16, padding: "8px", display: "flex", flexDirection: "column", gap: 4, zIndex: 100, minWidth: 220, boxShadow: "0 8px 32px rgba(0,0,0,0.5)" }}>
+                <button onClick={() => setShowGamesMenu(false)} style={{ fontSize: 11, color: "var(--text-secondary)", textAlign: "left", padding: "4px 12px", background: "none", border: "none", cursor: "pointer", marginBottom: 4 }}>← Back</button>
+                {[
+                  { id: "truth_or_dare", emoji: "🎯", text: "Truth or Dare", prompt: "Pick Truth or Dare to play!" },
+                  { id: "never_have_i_ever", emoji: "🙅", text: "Never Have I Ever", prompt: "Never have I ever checked someone's phone secretly." },
+                  { id: "would_you_rather", emoji: "🤔", text: "Would You Rather", prompt: "A: Always be 10 minutes late\nB: Always be 20 minutes early" },
+                  { id: "couple_quiz", emoji: "💕", text: "Couple Quiz", prompt: "Who is more likely to fall asleep during a movie?" },
+                  { id: "guess_the_emoji", emoji: "🔤", text: "Guess the Emoji", prompt: "Can you guess this movie: 🧊🚢🥶" },
+                ].map(game => (
+                  <button key={game.id} onClick={() => sendSpecial("game", `Game: ${game.text}`, { game: game.id, prompt: game.prompt })} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", background: "none", border: "none", cursor: "pointer", color: "var(--text-primary)", fontSize: 14, textAlign: "left", borderRadius: 8 }} onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.05)"} onMouseLeave={e => e.currentTarget.style.background = "none"}>
+                    <span style={{ fontSize: 18 }}>{game.emoji}</span> {game.text}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
           <input
             ref={inputRef}
             className="input-dark"

@@ -16,6 +16,36 @@
   --text-gold: #c9a84c;
 }
 
+[data-theme="light"] {
+  --bg-primary: #f5f0e8;
+  --bg-secondary: #ede8dc;
+  --bg-card: rgba(0,0,0,0.04);
+  --bg-glass: rgba(201,168,76,0.08);
+  --border-gold: rgba(160,120,48,0.3);
+  --border-subtle: rgba(0,0,0,0.08);
+  --text-primary: #1a1208;
+  --text-secondary: rgba(26,18,8,0.55);
+  --text-gold: #a07830;
+  --gold: #a07830;
+  --gold-light: #c9a84c;
+  --gold-dark: #7a5a22;
+}
+
+[data-theme="romantic"] {
+  --bg-primary: #1a0818;
+  --bg-secondary: #210d1f;
+  --bg-card: rgba(255,100,150,0.06);
+  --bg-glass: rgba(255,100,150,0.1);
+  --border-gold: rgba(255,120,160,0.3);
+  --border-subtle: rgba(255,100,150,0.1);
+  --text-primary: #ffe8f0;
+  --text-secondary: rgba(255,232,240,0.55);
+  --text-gold: #ff8fb4;
+  --gold: #ff8fb4;
+  --gold-light: #ffb3cc;
+  --gold-dark: #e0608a;
+}
+
 * {
   margin: 0;
   padding: 0;
@@ -188,6 +218,31 @@ body {
 @keyframes drift2 {
   0%, 100% { transform: translate(0, 0); }
   50% { transform: translate(-5%, -8%); }
+}
+
+[data-theme="romantic"] .bg-animated::before {
+  background: radial-gradient(ellipse, rgba(255,100,150,0.12) 0%, transparent 60%);
+}
+[data-theme="romantic"] .bg-animated::after {
+  background: radial-gradient(ellipse, rgba(255,80,130,0.08) 0%, transparent 60%);
+}
+
+@keyframes heartFloat {
+  0% { transform: translateY(0) scale(1); opacity: 0.8; }
+  100% { transform: translateY(-100vh) scale(0.5); opacity: 0; }
+}
+@keyframes pulseBig {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.2); }
+}
+
+.floating-heart {
+  position: absolute;
+  bottom: -20px;
+  animation: heartFloat linear forwards;
+  font-size: 24px;
+  pointer-events: none;
+  z-index: 0;
 }
 
 /* Chat list item */

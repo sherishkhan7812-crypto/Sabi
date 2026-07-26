@@ -1,0 +1,191 @@
+I think you're at the stage where Replit should stop adding features and start polishing the app. Otherwise you'll end up with lots of half-working features. Here's a detailed prompt you can paste into Replit:
+Elaris Final Polish & Feature Fixes
+Do NOT add random new features until every existing feature is fully working.
+Before showing me the app:
+Test every screen.
+Test every button.
+Test every Firebase read/write.
+Test navigation.
+Test on mobile.
+Fix every bug.
+If any feature is broken, fix it first.
+1. Fix Black Screens
+Currently some pages become completely black when opening Profile or other features.
+Requirements:
+No blank screen.
+No black screen.
+No infinite loading.
+Every page must load correctly.
+If data doesn't exist, show a beautiful empty state instead of a blank page.
+Add loading indicators.
+Add proper error handling.
+2. Theme System (Very Important)
+I want 6 completely different themes.
+Changing the theme should change the entire app, not just button colours.
+Every theme must change:
+Background
+Chat background
+Message bubbles
+Text colours
+Icons
+Bottom navigation
+App bar
+Cards
+Buttons
+Input boxes
+Accent colours
+Dialogs
+Popups
+Emoji picker colours
+Settings
+Profile pages
+Everything should match the selected theme.
+Theme 1
+Luxury Black & Gold (Current style)
+Theme 2
+Pure White & Gold
+Elegant white background.
+Theme 3
+Romantic Pink
+Soft pinks Heart accents Cute wallpapers Romantic bubbles
+Theme 4
+Ocean Blue
+Deep blue Glass effects
+Theme 5
+Forest Green
+Nature colours Soft green gradients
+Theme 6
+Purple Galaxy
+Purple Dark gradients Stars Galaxy feeling
+Each theme should feel like an entirely different app.
+3. Login Improvements
+On login screen add:
+Login with Email
+OR
+Login with Username
+Both must work properly.
+Create Account screen should also support:
+Email
+Username
+Password
+4. Multiple Accounts
+One email should be able to own multiple Elaris accounts.
+Settings should contain:
+Switch Account
+Add Account
+Logout Current Account
+Logout All Accounts
+Account switching must be instant.
+5. Username
+Allow username changes anytime.
+Requirements:
+Check uniqueness.
+Update everywhere automatically.
+Update chat.
+Update profile.
+Update search.
+Update friend requests.
+No stale usernames.
+6. Emoji Bar (Explain & Improve)
+The emoji row at the top should become a Mood Selector.
+It should represent my current mood.
+Example moods:
+😊 Happy
+🥰 Loved
+😌 Relaxed
+😴 Sleeping
+😡 Angry
+🤗 Need Hug
+🥺 Missing You
+🎉 Excited
+When selected:
+Save to Firebase.
+Show in profile.
+Show beside my name in chat header.
+Partner sees my current mood.
+This is Mood, not emoji reactions.
+7. Relationship Status
+This is different from Mood.
+Relationship Status describes the relationship.
+Examples:
+❤️ Partner
+🤝 Friend
+💛 Best Friend
+✨ Close Person
+👨‍👩‍👧 Family
+💼 Work
+😤 Fighting
+💔 Break Time
+😂 Just Joking
+Relationship status appears:
+Under profile name.
+Contact profile.
+Chat header.
+8. Availability Status
+Separate from Mood.
+Examples:
+🟢 Online
+🏠 Home
+📚 Studying
+💼 Office
+🚗 Travelling
+😴 Sleeping
+⛔ Busy
+🔕 Do Not Disturb
+This tells what the person is doing.
+9. Personal Notes
+Current design needs changes.
+At the top of the chat:
+Only show:
+Your Note For Me
+(Read Only)
+Do NOT show my editable note there.
+My editable note should move to:
+Contact Profile
+or
+Contact Experience page.
+There I can edit:
+"My Note For You"
+Partner sees it instantly.
+When updated: Show a beautiful in-chat banner:
+✨ Your note has been updated.
+Not a normal notification.
+The banner disappears after opening.
+The note remains until edited or deleted.
+10. Silent Unsend
+Current behaviour is incorrect.
+Do NOT show:
+"This message was deleted."
+Instead:
+Delete the message completely from both chats.
+No placeholder.
+No notification.
+No indication it ever existed.
+11. Final Testing
+Before telling me the app is complete:
+Test:
+Login
+Create Account
+Email login
+Username login
+Multi-account
+Switch account
+Logout
+Username update
+Profile photo update
+Friend requests
+Private accounts
+Notes
+Mood
+Relationship status
+Availability status
+Themes
+Chat
+Silent unsend
+Disappearing messages
+Firebase sync
+Mobile responsiveness
+No black screens
+No crashes
+Only tell me the app is complete after every feature works correctly. If any feature fails, fix it before considering the task finished.
+I also noticed one thing from your screenshot: the "This message was deleted" bubbles are still visible. Since you wanted silent unsend, those should disappear entirely from both chats. That feature still needs to be corrected.

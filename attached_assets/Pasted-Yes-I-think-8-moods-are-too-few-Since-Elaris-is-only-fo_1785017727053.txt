@@ -1,0 +1,119 @@
+Yes! I think 8 moods are too few. Since Elaris is only for you and your boyfriend, it should feel expressive. Here's a much richer system you can ask Replit to implement.
+Expand Mood System
+The current mood selector has too few options.
+Increase it to 30+ moods, displayed in a beautiful scrollable picker with categories.
+❤️ Love
+🥰 Loved
+😘 Kissing
+😍 Admiring You
+🤗 Need Hug
+💕 Affectionate
+❤️ Missing You
+💖 Feeling Romantic
+🫶 Want Your Attention
+😊 Happy
+😊 Happy
+😄 Excited
+🤩 Amazed
+🥳 Celebrating
+🎉 Party Mood
+😌 Peaceful
+😢 Sad
+😔 Sad
+🥺 Miss You
+😭 Crying
+💔 Heartbroken
+😞 Lonely
+😴 Rest
+😴 Sleeping
+🛌 Resting
+🌙 Going to Sleep
+☀️ Just Woke Up
+😡 Angry
+😠 Angry
+😤 Frustrated
+🙄 Annoyed
+😑 Silent Mood
+📚 Busy
+📚 Studying
+💼 Working
+📝 Focus Mode
+⏳ Busy
+🚗 Travelling
+🏠 At Home
+🍽️ Eating
+🎮 Gaming
+🎬 Watching Movie
+🎵 Listening to Music
+Relationship Status
+Relationship status is permanent until changed.
+Options:
+❤️ Partner
+💍 Fiancé
+💕 Soulmate
+💛 Best Friend
+🤝 Friend
+✨ Close Person
+👨‍👩‍👧 Family
+💼 Work
+😂 Just Joking
+😤 Fighting
+💔 Break Time
+🤍 Unknown
+Availability Status
+This tells what I'm doing right now.
+🟢 Online
+⚪ Offline
+🌙 Sleeping
+📚 Studying
+💼 Working
+🚗 Travelling
+🏠 Home
+🛍️ Shopping
+🍽️ Eating
+🎮 Gaming
+🎬 Watching Movie
+🎵 Listening to Music
+🏋️ Gym
+🙏 Praying
+📞 On Call
+🧹 Busy at Home
+✈️ On Vacation
+🔕 Do Not Disturb
+📝 Custom Status
+Mood Picker UI
+Make the mood picker much more beautiful.
+Requirements:
+Search moods.
+Categories with headings.
+Recently used moods.
+Favourite moods.
+Smooth animations.
+One tap to select.
+Save automatically.
+Sync with Firebase instantly.
+Display the selected mood:
+In the chat header beside the person's name.
+On their profile.
+In the contact profile.
+Relationship Status UI
+Display the relationship status as a beautiful pill badge under the person's name.
+Examples:
+❤️ Partner
+💛 Best Friend
+📚 Study Buddy
+✨ Close Person
+Badges should have different colours and icons.
+Availability UI
+Display a small coloured dot with the status.
+Examples:
+🟢 Online
+🟡 Busy
+🔴 Do Not Disturb
+⚪ Offline
+Status updates instantly for both users.
+This will make moods, relationship status, and availability feel like three separate features with different purposes:
+Mood = How I'm feeling.
+Relationship Status = Who this person is to me.
+Availability = What I'm currently doing.
+That separation will make Elaris much more intuitive and enjoyable to use.

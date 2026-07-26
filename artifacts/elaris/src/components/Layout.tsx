@@ -5,6 +5,8 @@ import { usePresence } from "@/hooks/usePresence";
 import { useFriendRequestsCount } from "@/hooks/useFriendRequestsCount";
 import { FloatingHearts } from "@/components/FloatingHearts";
 
+const LOGO = `${import.meta.env.BASE_URL}logo.png`;
+
 interface LayoutSidebarProps {
   children: ReactNode;
 }
@@ -30,8 +32,7 @@ export function LayoutSidebar({ children }: LayoutSidebarProps) {
       label: "Search",
       icon: (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-          <circle cx="11" cy="11" r="8" />
-          <path d="m21 21-4.35-4.35" />
+          <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
         </svg>
       ),
     },
@@ -60,8 +61,7 @@ export function LayoutSidebar({ children }: LayoutSidebarProps) {
       label: "Profile",
       icon: (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-          <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" />
-          <circle cx="12" cy="7" r="4" />
+          <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" /><circle cx="12" cy="7" r="4" />
         </svg>
       ),
     },
@@ -82,12 +82,13 @@ export function LayoutSidebar({ children }: LayoutSidebarProps) {
     return location.startsWith(to);
   };
 
+  const avatarSrc = (userProfile as any)?.avatar;
   const initial = userProfile?.displayName?.trim().charAt(0).toUpperCase() || "?";
 
   return (
-    <div style={{ display: "flex", height: "100%", width: "100%", background: "#080808", overflow: "hidden" }}>
+    <div style={{ display: "flex", height: "100%", width: "100%", background: "var(--bg-primary)", overflow: "hidden" }}>
 
-      {/* ── Desktop sidebar ──────────────────────────────────────────────── */}
+      {/* ── Desktop sidebar ─────────────────────────────────────────────── */}
       <div
         id="elaris-sidebar"
         className="glass"
@@ -95,30 +96,25 @@ export function LayoutSidebar({ children }: LayoutSidebarProps) {
           width: 240, flexShrink: 0,
           display: "flex", flexDirection: "column",
           borderRight: "1px solid var(--border-subtle)",
-          background: "rgba(8,8,8,0.97)",
+          background: "var(--nav-bg)",
           zIndex: 10,
         }}
       >
         {/* Logo */}
-        <div style={{ padding: "20px 20px 16px", borderBottom: "1px solid var(--border-subtle)", flexShrink: 0 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <div className="glass-gold" style={{ width: 36, height: 36, borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-              <svg width="18" height="18" viewBox="0 0 32 32" fill="none">
-                <path d="M16 4C9.373 4 4 9.373 4 16c0 2.122.554 4.116 1.527 5.845L4 28l6.5-1.5A11.93 11.93 0 0016 28c6.627 0 12-5.373 12-12S22.627 4 16 4z" fill="url(#g3)" />
-                <defs>
-                  <linearGradient id="g3" x1="4" y1="4" x2="28" y2="28">
-                    <stop stopColor="#e8c96a" /><stop offset="1" stopColor="#a07830" />
-                  </linearGradient>
-                </defs>
-              </svg>
-            </div>
+        <div style={{ padding: "16px 16px 14px", borderBottom: "1px solid var(--border-subtle)", flexShrink: 0 }}>
+          <Link to="/" style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none" }}>
+            <img
+              src={LOGO}
+              alt="Elaris"
+              style={{ width: 36, height: 36, objectFit: "contain", filter: "drop-shadow(0 2px 8px rgba(255,140,180,0.3))", flexShrink: 0 }}
+            />
             <span className="text-gradient" style={{ fontSize: 18, fontWeight: 700, fontFamily: "'Playfair Display', serif" }}>
               Elaris
             </span>
-          </div>
+          </Link>
         </div>
 
-        {/* Nav links — use Link directly with className (Wouter v3 forwards props to <a>) */}
+        {/* Nav links */}
         <nav style={{ flex: 1, padding: "12px 10px", overflowY: "auto" }}>
           {navItems.map(item => (
             <Link
@@ -130,7 +126,12 @@ export function LayoutSidebar({ children }: LayoutSidebarProps) {
               <div style={{ position: "relative" }}>
                 {item.icon}
                 {item.badge && (
-                  <span style={{ position: "absolute", top: -4, right: -4, background: "#ef4444", color: "#fff", fontSize: 10, width: 16, height: 16, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: "bold" }}>
+                  <span style={{
+                    position: "absolute", top: -4, right: -4,
+                    background: "#ef4444", color: "#fff",
+                    fontSize: 10, width: 16, height: 16, borderRadius: "50%",
+                    display: "flex", alignItems: "center", justifyContent: "center", fontWeight: "bold",
+                  }}>
                     {item.badge}
                   </span>
                 )}
@@ -141,20 +142,23 @@ export function LayoutSidebar({ children }: LayoutSidebarProps) {
         </nav>
 
         {/* User footer */}
-        <div style={{ padding: "12px 10px", borderTop: "1px solid var(--border-subtle)", flexShrink: 0 }}>
+        <div style={{ padding: "10px 10px 14px", borderTop: "1px solid var(--border-subtle)", flexShrink: 0 }}>
           <Link
             to="/profile"
             className="nav-item"
-            style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 12px" }}
+            style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px" }}
           >
             <div style={{
-              width: 32, height: 32, borderRadius: "50%", flexShrink: 0,
-              background: "linear-gradient(135deg, rgba(201,168,76,0.3), rgba(201,168,76,0.1))",
+              width: 34, height: 34, borderRadius: "50%", flexShrink: 0,
+              overflow: "hidden",
+              background: "color-mix(in srgb, var(--gold) 20%, transparent)",
               display: "flex", alignItems: "center", justifyContent: "center",
               fontSize: 14, fontWeight: 700, color: "var(--gold)",
               border: "1.5px solid var(--border-gold)",
             }}>
-              {initial}
+              {avatarSrc
+                ? <img src={avatarSrc} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                : initial}
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -168,7 +172,7 @@ export function LayoutSidebar({ children }: LayoutSidebarProps) {
         </div>
       </div>
 
-      {/* ── Main content area ─────────────────────────────────────────────── */}
+      {/* ── Main content area ──────────────────────────────────────────── */}
       <div
         id="elaris-main"
         style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", position: "relative" }}
@@ -180,13 +184,13 @@ export function LayoutSidebar({ children }: LayoutSidebarProps) {
         </div>
       </div>
 
-      {/* ── Mobile bottom nav ─────────────────────────────────────────────── */}
+      {/* ── Mobile bottom nav ──────────────────────────────────────────── */}
       <nav
         id="elaris-mobile-nav"
         style={{
           position: "fixed", bottom: 0, left: 0, right: 0,
           display: "none",
-          background: "rgba(8,8,8,0.97)",
+          background: "var(--nav-bg)",
           borderTop: "1px solid var(--border-subtle)",
           backdropFilter: "blur(24px)",
           WebkitBackdropFilter: "blur(24px)",
@@ -202,14 +206,18 @@ export function LayoutSidebar({ children }: LayoutSidebarProps) {
               flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 3,
               padding: "6px 0", cursor: "pointer", textDecoration: "none",
               color: isActive(item.to) ? "var(--gold)" : "var(--text-secondary)",
-              transition: "color 0.15s",
-              position: "relative"
+              transition: "color 0.15s", position: "relative",
             }}
           >
             <div style={{ transform: isActive(item.to) ? "scale(1.1)" : "scale(1)", transition: "transform 0.15s", position: "relative" }}>
               {item.icon}
               {item.badge && (
-                <span style={{ position: "absolute", top: -4, right: -8, background: "#ef4444", color: "#fff", fontSize: 10, width: 14, height: 14, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: "bold", zIndex: 10 }}>
+                <span style={{
+                  position: "absolute", top: -4, right: -8,
+                  background: "#ef4444", color: "#fff",
+                  fontSize: 10, width: 14, height: 14, borderRadius: "50%",
+                  display: "flex", alignItems: "center", justifyContent: "center", fontWeight: "bold", zIndex: 10,
+                }}>
                   {item.badge}
                 </span>
               )}

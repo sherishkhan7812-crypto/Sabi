@@ -1,0 +1,159 @@
+Yes! These were the special couple features we discussed that aren't in your app yet. You can add them to your Replit prompt as a new section.
+Premium Couple Features for Elaris
+These features are not implemented yet. Add them as polished, fully working features that integrate with the existing app.
+🎮 1. Built-in Couple Games
+Create a dedicated Games section where both users can play together in real time.
+Include:
+❤️ Couple Quiz
+😂 Never Have I Ever
+🤔 Would You Rather
+😏 Truth or Dare (with romantic, funny, and normal categories)
+🎲 This or That
+🔤 Guess the Emoji
+🧩 Guess the Word
+✍️ Finish the Sentence
+🖼️ Picture Guess
+❤️ Love Compatibility Quiz (just for fun)
+Show scores and previous games.
+📦 2. Surprise Box
+Create a "Surprise Box" feature.
+Users can prepare a surprise containing:
+💌 Letter
+📷 Photo
+🎵 Song
+🎙️ Voice note
+🎥 Video
+Choose an unlock date and time.
+The partner cannot open it before the timer ends.
+🏆 3. Memory Timeline
+Automatically save important moments.
+Examples:
+First message
+First photo
+First voice note
+First video
+First emoji reaction
+First call
+Anniversary
+Birthday
+First profile photo
+Any custom memory
+Display everything in a beautiful timeline.
+📸 4. Shared Gallery
+A private gallery showing:
+Photos
+Videos
+Voice notes
+GIFs
+Documents
+Filter by type and date.
+❤️ 5. Treasure Box
+Instead of only Saved Messages.
+Allow saving:
+Messages
+Photos
+Videos
+Voice notes
+Notes
+Memories
+Organize by category.
+📅 6. Love Calendar
+Track:
+Anniversary
+Birthdays
+Special dates
+Planned dates
+Future reminders
+Include countdowns.
+⏳ 7. Relationship Capsule
+Every month, both users answer:
+❤️ Favourite memory
+😊 Happiest moment
+📷 One photo
+🎵 One song
+💌 One letter to the future
+Lock the capsule.
+Open automatically after one year.
+🎵 8. Music Together
+Share your current favourite song.
+Partner can:
+Play it
+Save it
+React to it
+Display in chat.
+☀️🌙 9. Daily Greeting
+One-tap actions:
+☀️ Good Morning
+🌙 Good Night
+🌸 Good Afternoon
+✨ Sweet Dreams
+They appear beautifully inside the chat.
+🤗 10. Love Actions
+Instead of normal reactions.
+Add quick actions:
+🤗 Hug
+😘 Kiss
+🫶 Hold Hands
+🌹 Give Rose
+🍫 Chocolate
+☕ Coffee Date
+🎁 Surprise Gift
+❤️ Love You
+🥺 Miss You
+Each action plays a small animation.
+💬 11. Daily Question
+Every day show one question.
+Examples:
+What made you smile today?
+What are you grateful for today?
+What's your favourite memory with me?
+What should we do together next?
+Save both answers.
+📖 12. Bucket List
+Create dreams together.
+Examples:
+Watch a movie together
+Go on a trip
+Cook together
+Visit a new place
+Buy matching outfits
+Mark as completed.
+🎉 13. Celebration Screen
+On birthdays, anniversaries, or special dates:
+Show:
+Confetti
+Hearts
+Beautiful animation
+Personalized greeting
+🌍 14. Shared Countdown
+Create countdowns together.
+Examples:
+Days until anniversary
+Days until meeting
+Birthday countdown
+Vacation countdown
+💤 15. Sleep Together
+When one user selects:
+😴 Sleeping
+The other sees:
+🌙 Sabi is sleeping. Sweet dreams.
+When they wake up:
+☀️ Sabi is awake.
+📊 16. Relationship Insights
+A private statistics page showing:
+Total messages
+Total photos
+Total voice notes
+Favourite emojis
+Longest chat streak
+Days together
+Number of hugs, kisses, roses, etc., sent through Love Actions
+Final Requirement
+All these features must:
+Match the currently selected theme.
+Support all six themes.
+Sync instantly through Firebase.
+Work smoothly on mobile.
+Include beautiful animations and polished UI.
+Be fully tested before marking them as complete.
+These features will make Elaris feel like a truly personal relationship app built specifically for the two of you, rather than just another messaging app. ❤️

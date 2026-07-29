@@ -1,0 +1,322 @@
+Yes. Based on everything we've discussed over the last few days, here is the complete feature checklist that should be implemented in Elaris before considering it finished. Nothing should be skipped.
+📌 Elaris Final Feature Update
+Please carefully implement, test and polish every feature below. Do not mark any feature as completed until it has been fully tested and works correctly on mobile and web.
+🔐 Authentication
+Login using Username OR Email
+Create account
+Logout
+Switch Accounts option below Logout
+Allow multiple Elaris accounts on one email
+Easy account switching without typing password every time after first login
+Edit username anytime
+Username must stay unique
+Search private accounts using username
+Private accounts should require chat request before messaging
+👤 Profile
+Upload/change profile photo anytime
+Everyone can see profile photo
+Remove profile photo option
+Edit username anytime
+Edit bio anytime
+Edit relationship status
+Edit mood
+Edit availability
+Everything should save instantly.
+🎨 Themes
+Create 6 complete themes.
+Changing theme should NOT only change colours.
+Each theme must completely change:
+Background
+Chat bubbles
+Message input
+Buttons
+Icons
+Cards
+Navigation bar
+Settings
+Profile
+Search
+Requests
+Saved
+Wallpapers
+Accent colours
+Gradients
+Small animations
+Every page should match the selected theme.
+Example themes:
+✨ Gold Luxury
+🌸 Pink Romantic
+🌙 Midnight Black
+💙 Ocean Blue
+🌿 Forest Green
+🤍 Minimal White
+❤️ Romantic Theme
+Romantic theme should include:
+Floating hearts
+Soft pink gradients
+Animated sparkle
+Cute message bubbles
+Heart send button
+Love wallpapers
+Romantic loading animation
+Beautiful fonts
+Subtle glow effects
+😊 Mood System
+Expand moods with many emojis.
+Examples:
+😊 Happy
+🥰 Loved
+😍 In Love
+😘 Missing You
+😭 Crying
+😔 Sad
+😴 Sleepy
+🤒 Sick
+🤩 Excited
+😎 Cool
+😤 Angry
+😡 Furious
+🤗 Need Hug
+🥺 Emotional
+😇 Peaceful
+🤔 Thinking
+📚 Studying
+💼 Working
+🏠 Home
+🚗 Travelling
+✈️ Vacation
+🎮 Gaming
+🎵 Listening Music
+📖 Reading
+🍽 Eating
+☕ Coffee Time
+🎬 Watching Movie
+🛍 Shopping
+🏃 Exercising
+🕌 Praying
+🌙 Good Night
+💼 Availability Status
+Many options:
+🟢 Online
+🏠 At Home
+💼 Working
+📚 Studying
+😴 Sleeping
+🚗 Travelling
+🍽 Eating
+☕ Busy
+🎮 Gaming
+🎵 Listening Music
+🎬 Watching Movie
+📖 Reading
+🏋️ Gym
+🕌 Praying
+🚫 Do Not Disturb
+🟡 Away
+🔴 Busy
+Custom Status
+Each should have default text which user can edit.
+💞 Relationship Status
+Allow choosing:
+🤝 Friend
+💛 Best Friend
+✨ Close Person
+❤️ Family
+💕 Partner
+💍 Fiancé
+💖 Soulmate
+💼 Colleague
+😂 Just Friends
+💔 Break
+😅 Complicated
+None
+✨ Personality Traits
+18+ preset traits
+Allow custom traits
+Each person edits separately
+Both can see what the other selected
+Remove anytime
+Add anytime
+📝 Personal Notes
+New behaviour:
+On chat screen:
+Only show
+Their Note For Me
+at the top.
+My own note should NOT stay at the top.
+Instead:
+My note editor should open from a pencil icon or Notes button.
+When I edit my note for them:
+They should instantly see the updated note.
+No notification.
+No popup.
+No message.
+Just silently update.
+The note remains until deleted.
+💬 Messaging
+Realtime messages
+Typing indicator
+Read receipts
+Delivered
+Online
+Last seen
+Reply
+Forward
+React
+Copy
+Edit
+Delete for me
+Delete for everyone
+🗑 Delete Messages
+Optional feature:
+Automatically delete after:
+24 hours
+7 days
+30 days
+Off
+🙈 Unsend Messages
+When unsending:
+The other person should NEVER see
+"This message was deleted."
+Instead
+The message should disappear completely as if it never existed.
+😀 Emoji Picker
+Much larger emoji collection.
+Categories:
+Smileys
+People
+Love
+Animals
+Food
+Travel
+Activities
+Objects
+Symbols
+Flags
+Favourite emojis
+Recently used
+Search emojis
+❤️ Reactions
+Many reactions:
+❤️
+😂
+😍
+🥰
+😘
+😭
+😡
+👍
+👎
+🔥
+✨
+👏
+🎉
+💯
+🤍
+💛
+🖤
+💚
+💙
+💜
+🎮 Mini Games
+Inside chat:
+Tic Tac Toe
+Connect 4
+Rock Paper Scissors
+Truth or Dare
+Would You Rather
+Never Have I Ever
+Love Quiz
+Emoji Guess
+Memory Cards
+Quick Drawing
+Coin Flip
+Dice Roll
+Random Question Generator
+📸 Media
+Images
+Videos
+Voice Notes
+Documents
+GIFs
+Stickers
+🔍 Search
+Search:
+Messages
+Media
+Links
+Files
+Notes
+Contacts
+📌 Saved
+Bookmark messages
+Saved photos
+Saved videos
+Saved notes
+Organise with folders
+🔔 Requests
+Friend request
+Accept
+Reject
+Cancel
+Search username
+Private account request
+🔒 Privacy
+Private account
+Block
+Unblock
+Mute
+Hide online
+Hide last seen
+Hide read receipts
+Custom privacy
+⚙ Settings
+Theme
+Wallpaper
+Notifications
+Privacy
+Language
+Logout
+Switch Accounts
+Account Management
+📱 Multi Account
+One email
+↓
+Multiple Elaris accounts
+↓
+Easy Switch Account
+↓
+Remember all logged accounts
+⚡ Performance
+Fast loading
+No blank screens
+No freezing
+No crashes
+Everything responsive
+Realtime sync
+🐞 Testing (Very Important)
+Before showing me the app:
+Test every page.
+Test every button.
+Test every feature.
+Test login.
+Test signup.
+Test username login.
+Test email login.
+Test profile editing.
+Test profile photo upload.
+Test themes.
+Test personal notes.
+Test relationship status.
+Test mood.
+Test games.
+Test account switching.
+Test messaging.
+Test requests.
+Test emoji picker.
+Test reactions.
+Test delete/unsend.
+Test on mobile layout.
+Test on web layout.
+Fix every bug before marking the feature complete.
+Do not tell me a feature is complete unless it actually works perfectly. Only show me features after they have been fully implemented, tested, and verified.

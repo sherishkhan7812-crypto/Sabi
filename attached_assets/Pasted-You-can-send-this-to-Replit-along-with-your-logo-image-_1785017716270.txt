@@ -1,0 +1,43 @@
+You can send this to Replit along with your logo image:
+Elaris Logo Integration
+I have attached the official Elaris logo. This is the final logo for the app. Do not redesign, recreate, recolor, simplify, stretch, crop, or replace it. Use this exact logo throughout the app.
+Integrate the logo professionally in these locations:
+1. Splash Screen
+Show the logo in the centre of the screen.
+Add a smooth fade-in and slight scale animation.
+Display "ELARIS" below the logo.
+Keep it visible for 2–3 seconds before opening the app.
+2. Login & Create Account
+Place the logo above the login and create account forms.
+Make it the main visual element.
+Keep proper spacing so it looks clean and premium.
+3. Home Screen
+Show a smaller version of the logo in the top app bar beside the "ELARIS" title.
+It should remain visible while browsing chats.
+4. Chat Screen
+Show a small version of the logo only in the top navigation/header beside the app name.
+Do not place the logo inside the message area or behind messages.
+5. Profile
+Display the logo in the profile header as part of the Elaris branding.
+Keep it subtle and elegant.
+6. Settings
+Show the logo at the top of the Settings page with the app name underneath.
+7. About Elaris
+Create an About page containing:
+Large centred logo.
+App name.
+Current version.
+A short description of the app.
+8. Empty States
+When there are no chats, no search results, or no requests, display a faded version of the logo with a friendly message.
+9. Loading Screens
+Use the logo with a gentle pulse or glow animation while data is loading. Avoid spinning or flashy animations.
+Design Rules
+Maintain the logo's original aspect ratio.
+Use high-resolution rendering.
+Never distort, stretch, or pixelate it.
+Keep consistent spacing around the logo.
+Make the logo feel premium and elegant.
+Do not overuse it on every screen.
+Ensure it looks good in all six themes by adjusting only the surrounding UI, not the logo itself.
+Finally, test the logo on all supported screen sizes and verify it displays correctly on every page without clipping, distortion, or layout issues.

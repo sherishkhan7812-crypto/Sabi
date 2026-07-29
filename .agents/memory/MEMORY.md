@@ -1,0 +1,3 @@
+- [Elaris architecture](elaris-architecture.md) — all Firestore writes/reads use firestoreRest.ts REST; only onSnapshot uses SDK; gRPC blocked by Replit proxy.
+- [Elaris theme system](elaris-themes.md) — 6 themes via data-theme attribute; ThemeContext + index.css CSS vars; bubble colors use --bubble-sent-bg/--bubble-recv-bg vars.
+- [Elaris mood system](elaris-moods.md) — 30+ moods in MOOD_CATEGORIES (Profile.tsx); exported and reused in Chat.tsx; stored as mood+moodLabel on users/{uid}.

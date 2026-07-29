@@ -310,7 +310,6 @@ export default function Home() {
                   lastAt={chat.lastAt}
                   unread={chat.unread}
                   onClick={() => navigate(`/chat/${chat.id}`)}
-                  extraClass={pinnedChats.includes(chat.id) ? "pinned" : ""}
                 />
               </div>
             ))
